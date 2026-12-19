@@ -1,0 +1,59 @@
+name: 每小時更新低價
+
+on:
+  schedule:
+    - cron: "17 * * * *"   # 每小時第 17 分執行（UTC）
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取出歷史價格
+        run: |
+          if git fetch --depth=1 origin data 2>/dev/null; then
+            git show origin/data:history.json.gz > history.json.gz
+          else
+            echo "第一次執行，還沒有歷史資料"
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 抓價並找出低價
+        env:
+          COUPANG_ACCESS_KEY: ${{ secrets.COUPANG_ACCESS_KEY }}
+          COUPANG_SECRET_KEY: ${{ secrets.COUPANG_SECRET_KEY }}
+        run: python scripts/update.py --history history.json.gz --out site/data
+
+      - name: 存回歷史價格（data 分支只保留最新一份）
+        run: |
+          mkdir /tmp/data && cp history.json.gz /tmp/data/ && cd /tmp/data
+          git init -q -b data
+          git config user.name "boooomlab-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add history.json.gz
+          git commit -q -m "update $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
