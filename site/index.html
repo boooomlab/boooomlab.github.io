@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>boooomlab｜酷澎低價雷達</title>
-<meta name="description" content="每小時掃描酷澎熱門商品，只列出真的比平常便宜的：歷史新低、大降價、疑似標錯價。">
+<meta name="description" content="每小時掃描酷澎熱門商品，只列出跌破 30 天最低價的歷史新低。">
 <meta name="theme-color" content="#29A6D2">
 <link rel="icon" href="favicon.png">
 <meta property="og:title" content="boooomlab｜酷澎低價雷達">
-<meta property="og:description" content="每小時掃描酷澎熱門商品，只列出真的比平常便宜的。">
+<meta property="og:description" content="每小時掃描酷澎熱門商品，只列出跌破 30 天最低價的歷史新低。">
 <meta property="og:image" content="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -56,16 +56,16 @@
   /* controls */
   .controls{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 92%,transparent);
             backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0 12px;margin-top:22px}
-  .tabs{display:inline-flex;background:var(--card);border:2px solid var(--ink);border-radius:999px;padding:4px;gap:2px}
-  .tab{border:0;background:none;border-radius:999px;padding:8px 18px;font:16px/1.2 var(--round);cursor:pointer;color:var(--muted)}
-  .tab[aria-selected="true"]{background:var(--ink);color:#fff}
-  .tab .n{font-size:12px;opacity:.75;margin-left:4px}
-  .row{display:flex;gap:10px;align-items:center;margin-top:12px;flex-wrap:wrap}
-  .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;flex:1 1 auto;padding:2px}
+  .row{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
+  .count{margin-right:auto;font:18px/1.3 var(--round);color:var(--ink);margin-top:0;margin-bottom:0}
+  .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 10px;margin:0 -2px}
   .chips::-webkit-scrollbar{display:none}
+  .chips:empty{display:none}
   .chip{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;
         font-size:14px;cursor:pointer;white-space:nowrap}
-  .chip[aria-pressed="true"]{border-color:var(--ink);background:var(--sky-soft);font-weight:700}
+  .chip .n{color:var(--muted);margin-left:5px;font-size:12px}
+  .chip[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
+  .chip[aria-pressed="true"] .n{color:#ffffffb3}
   .tools{display:flex;gap:8px;flex:none}
   .search,.sel{height:38px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:0 12px;font-size:14px}
   .search{width:180px}
@@ -81,9 +81,7 @@
   .pic img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
   .tags{position:absolute;left:8px;top:8px;display:flex;flex-direction:column;gap:4px;align-items:flex-start}
   .tag{font-size:12px;font-weight:700;line-height:1;padding:6px 9px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
-  .tag.glitch{background:var(--signal)}
   .tag.newlow{background:var(--sky);color:#fff;border-color:var(--sky-deep)}
-  .tag.bigdrop{background:var(--ink);color:#fff}
   .rocket{position:absolute;right:8px;bottom:8px;font-size:11px;background:#fff;border-radius:999px;padding:3px 8px;color:var(--sky-deep);font-weight:700}
   .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
   .name{font-size:14px;line-height:1.45;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
@@ -102,11 +100,7 @@
        font:16px/1.2 var(--round);cursor:pointer;text-decoration:none}
   .btn.ghost{background:#fff;color:var(--ink)}
 
-  /* how it works + footer */
-  .how{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin:8px 0 32px}
-  .how div{background:var(--card);border-radius:20px;padding:18px 20px}
-  .how h3{font:18px/1.3 var(--round);margin:8px 0 4px;color:var(--ink)}
-  .how p{margin:0;font-size:14px;color:var(--muted)}
+  /* footer */
   footer{border-top:1px solid var(--line);padding:22px 0 calc(30px + env(safe-area-inset-bottom));font-size:13px;color:var(--muted)}
   footer p{margin:0 0 6px}
   footer strong{color:var(--text)}
@@ -127,9 +121,8 @@
     .stat span{font-size:11px}
     .live{font-size:12px;padding:5px 10px}
     .controls{margin-top:12px;padding-top:10px}
-    .tabs{display:flex}
-    .tab{flex:1;padding:9px 8px;font-size:15px}
     .tools{width:100%}
+    .count{width:100%;font-size:16px}
     .search{flex:1;width:auto;min-width:0}
     .grid{grid-template-columns:repeat(2,1fr);gap:10px}
     .card{border-radius:16px}
@@ -138,7 +131,8 @@
     .name{font-size:13px}
     .now{font-size:20px}
     .off{font-size:12px}
-    .how{grid-template-columns:1fr;gap:10px}
+    .meta{flex-direction:column;gap:0}
+    .meta span{white-space:nowrap}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
@@ -153,9 +147,9 @@
   <section class="hero" aria-labelledby="title">
     <div class="hero-copy">
       <h1 id="title">酷澎低價雷達</h1>
-      <p>每小時掃描酷澎上千個熱門商品，只列出真的比平常便宜的：歷史新低、大降價，還有疑似標錯價。</p>
+      <p>每小時掃描酷澎上千個熱門商品，只列出價格跌破 30 天最低價的商品。</p>
       <div class="stats">
-        <div class="stat"><strong id="s-deals">–</strong><span>目前低價</span></div>
+        <div class="stat"><strong id="s-deals">–</strong><span>歷史新低</span></div>
         <div class="stat"><strong id="s-tracked">–</strong><span>追蹤中的商品</span></div>
         <div class="stat"><strong id="s-updated">–</strong><span>上次更新</span></div>
       </div>
@@ -164,18 +158,14 @@
   </section>
 
   <div class="controls">
-    <div class="tabs" role="tablist" aria-label="清單">
-      <button class="tab" role="tab" aria-selected="true" data-view="deals">低價雷達<span class="n" id="n-deals"></span></button>
-      <button class="tab" role="tab" aria-selected="false" data-view="goldbox">今日金盒<span class="n" id="n-gold"></span></button>
-    </div>
+    <div class="chips" id="chips" role="group" aria-label="分類"></div>
     <div class="row">
-      <div class="chips" id="chips" aria-label="篩選"></div>
+      <p class="count" id="count"></p>
       <div class="tools">
         <input class="search" id="q" type="search" placeholder="搜尋商品" aria-label="搜尋商品">
         <select class="sel" id="sort" aria-label="排序">
-          <option value="smart">推薦</option>
-          <option value="new">最新發現</option>
           <option value="off">便宜最多</option>
+          <option value="new">最新發現</option>
           <option value="price">價格低到高</option>
         </select>
       </div>
@@ -184,26 +174,22 @@
 
   <main class="grid" id="grid" aria-live="polite"></main>
 
-  <section class="how" aria-label="標籤說明">
-    <div><span class="tag glitch">疑似標錯價</span><h3>一小時內砍半</h3><p>同一個商品的價格，比上一次記錄低了一半以上。</p></div>
-    <div><span class="tag newlow">歷史新低</span><h3>30 天最便宜</h3><p>比過去 30 天記錄到的最低價還低。至少要追蹤 7 天才會判斷。</p></div>
-    <div><span class="tag bigdrop">大降價</span><h3>比平常低 4 成</h3><p>和近 7 天最常見的價格相比，便宜 40% 以上。</p></div>
-  </section>
 
   <footer>
     <p><strong>本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。</strong>你的購買價格不會因此改變。</p>
-    <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。疑似標錯價的訂單可能被酷澎取消。</p>
-    <p>折扣是和本站記錄到的價格比較，不用酷澎標示的原價。</p>
+    <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。</p>
+    <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「便宜 %」是和近 7 天最常見的價格比較，不用酷澎標示的原價。</p>
     <p>© boooomlab</p>
   </footer>
 </div>
 
 <script>
 (() => {
-  const TAGS = {glitch: "疑似標錯價", newlow: "歷史新低", bigdrop: "大降價"};
-  const state = {view: "deals", filter: "all", q: "", sort: "smart", data: null};
+  const state = {q: "", sort: "off", group: "all", data: null};
   const $ = s => document.querySelector(s);
   const grid = $("#grid"), chips = $("#chips");
+  // 只露出真的有比平常便宜的歷史新低
+  const shown = d => d.deals.filter(x => (!x.tags || x.tags.includes("newlow")) && x.off >= 1);
   const money = n => n == null ? "" : n.toLocaleString("zh-TW");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const ago = t => {
@@ -213,97 +199,78 @@
     return h < 24 ? `${h} 小時前` : `${Math.round(h / 24)} 天前`;
   };
   const clock = t => new Date(t * 1000).toLocaleTimeString("zh-TW", {hour: "2-digit", minute: "2-digit", hour12: false});
-
-  function chipList() {
-    if (state.view === "deals") {
-      const d = state.data.deals;
-      const c = k => d.filter(x => x.tags.includes(k)).length;
-      return [["all", `全部 ${d.length}`], ...Object.entries(TAGS).map(([k, v]) => [k, `${v} ${c(k)}`])];
-    }
-    const cats = {};
-    state.data.goldbox.forEach(x => { if (x.cat && x.cat !== "其他") cats[x.cat] = (cats[x.cat] || 0) + 1; });
-    if (Object.keys(cats).length < 2) return [["all", `全部 ${state.data.goldbox.length}`]];
-    return [["all", `全部 ${state.data.goldbox.length}`],
-            ...Object.entries(cats).sort((a, b) => b[1] - a[1]).map(([k, n]) => [k, `${k} ${n}`])];
-  }
+  const day = t => new Date(t * 1000).toLocaleDateString("zh-TW", {month: "numeric", day: "numeric"});
 
   function renderChips() {
-    chips.innerHTML = chipList().map(([k, label]) =>
-      `<button class="chip" data-f="${esc(k)}" aria-pressed="${state.filter === k}">${esc(label)}</button>`).join("");
+    const all = shown(state.data);
+    if (all.length === 0) { chips.innerHTML = ""; return; }
+    const groups = {};
+    all.forEach(x => { const g = x.group || "其他"; groups[g] = (groups[g] || 0) + 1; });
+    const list = Object.entries(groups).sort((a, b) => (a[0] === "其他") - (b[0] === "其他") || b[1] - a[1]);
+    if (state.group !== "all" && !groups[state.group]) state.group = "all";
+    chips.innerHTML = [["all", "全部", all.length], ...list.map(([g, n]) => [g, g, n])]
+      .map(([k, label, n]) => `<button class="chip" data-g="${esc(k)}" aria-pressed="${state.group === k}">${esc(label)}<span class="n">${n}</span></button>`)
+      .join("");
   }
 
   function items() {
-    let list = state.view === "deals" ? state.data.deals.slice() : state.data.goldbox.slice();
-    if (state.filter !== "all") {
-      list = list.filter(x => state.view === "deals" ? x.tags.includes(state.filter) : x.cat === state.filter);
-    }
+    let list = shown(state.data);
+    if (state.group !== "all") list = list.filter(x => (x.group || "其他") === state.group);
     if (state.q) {
       const q = state.q.toLowerCase();
       list = list.filter(x => x.name.toLowerCase().includes(q));
     }
-    const score = x => (x.tags?.includes("glitch") ? 200 : 0) + (x.tags?.includes("newlow") ? 60 : 0) + (x.off || 0);
     const by = {
-      smart: (a, b) => score(b) - score(a),
-      new: (a, b) => (b.at || 0) - (a.at || 0),
-      off: (a, b) => (b.off || 0) - (a.off || 0),
+      off: (a, b) => b.off - a.off,
+      new: (a, b) => b.at - a.at,
       price: (a, b) => a.price - b.price,
     }[state.sort];
     return list.sort(by);
   }
 
   function card(x) {
-    const tags = (x.tags || []).map(t => `<span class="tag ${t}">${TAGS[t]}</span>`).join("");
-    const off = x.off >= 1 ? `<span class="off">便宜 ${x.off}%</span>` : "";
-    const ref = x.ref && x.ref > x.price ? `平常 $${money(x.ref)}` : (x.cat && x.cat !== "其他" ? x.cat : "");
-    const when = x.at ? ago(x.at) + "發現" : "";
+    const low = x.min30 ? `之前最低 $${money(x.min30)}` : "";
     return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
-        ${tags ? `<div class="tags">${tags}</div>` : ""}
+        <div class="tags"><span class="tag newlow">歷史新低</span></div>
         ${x.rocket ? `<span class="rocket">火箭速配</span>` : ""}
       </div>
       <div class="info">
         <p class="name">${esc(x.name)}</p>
-        <div class="price"><span class="now"><small>$</small>${money(x.price)}</span>${off}</div>
-        <div class="meta"><span>${esc(ref)}</span><span>${esc(when)}</span></div>
+        <div class="price"><span class="now"><small>$</small>${money(x.price)}</span><span class="off">便宜 ${x.off}%</span></div>
+        <div class="meta"><span>${esc(low)}</span><span>${esc(ago(x.at))}發現</span></div>
       </div>
     </a>`;
   }
 
   function empty() {
     const d = state.data;
-    if (state.view === "deals" && d.deals.length === 0) {
-      const days = Math.max(1, Math.ceil((d.updated - d.started) / 86400));
-      return `<div class="empty"><img src="logo.png" alt="">
-        <h2>雷達暖機中</h2>
-        <p>已經在追蹤 ${money(d.tracked)} 個商品，價格紀錄累積了 ${days} 天。紀錄越久越準，真正的低價出現時會列在這裡。</p>
-        <button class="btn" data-go="goldbox">看今日金盒</button></div>`;
+    if (state.q || state.group !== "all") {
+      return `<div class="empty"><h2>沒有符合的商品</h2><p>換個關鍵字，或改看全部分類。</p>
+        <button class="btn ghost" data-reset>看全部</button></div>`;
     }
-    return `<div class="empty"><h2>沒有符合的商品</h2><p>換個關鍵字，或改看全部。</p>
-      <button class="btn ghost" data-reset>看全部</button></div>`;
+    const ready = d.started + 7 * 86400;
+    const msg = d.updated < ready
+      ? `歷史新低要先累積 7 天的價格紀錄才判斷得出來，預計 ${day(ready)} 開始出現。目前已經在追蹤 ${money(d.tracked)} 個商品。`
+      : `目前沒有商品跌破 30 天最低價。雷達每小時都在追蹤 ${money(d.tracked)} 個商品，有新低會馬上列在這裡。`;
+    return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "雷達暖機中" : "暫時沒有歷史新低"}</h2><p>${msg}</p></div>`;
   }
 
   function render() {
     const list = items();
+    const label = state.group === "all" ? "" : `${state.group}・`;
+    $("#count").textContent = list.length ? `${label}${list.length} 個歷史新低` : "";
     grid.innerHTML = list.length ? list.map(card).join("") : empty();
   }
 
-  function setView(v) {
-    state.view = v; state.filter = "all";
-    document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.view === v));
-    renderChips(); render();
-  }
-
-  document.querySelector(".tabs").addEventListener("click", e => {
-    const t = e.target.closest(".tab"); if (t) setView(t.dataset.view);
+  grid.addEventListener("click", e => {
+    if (e.target.closest("[data-reset]")) { state.q = ""; $("#q").value = ""; state.group = "all"; renderChips(); render(); }
   });
   chips.addEventListener("click", e => {
     const c = e.target.closest(".chip"); if (!c) return;
-    state.filter = c.dataset.f; renderChips(); render();
-  });
-  grid.addEventListener("click", e => {
-    if (e.target.closest("[data-go]")) setView(e.target.closest("[data-go]").dataset.go);
-    if (e.target.closest("[data-reset]")) { state.q = ""; $("#q").value = ""; state.filter = "all"; renderChips(); render(); }
+    state.group = c.dataset.g; renderChips(); render();
+    window.scrollTo({top: Math.min(window.scrollY, grid.offsetTop - 140)});
   });
   $("#q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
   $("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
@@ -312,12 +279,12 @@
     .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
     .then(d => {
       state.data = d;
-      $("#s-deals").textContent = money(d.deals.length);
+      const n = shown(d).length;
+      $("#s-deals").textContent = money(n);
       $("#s-tracked").textContent = money(d.tracked);
       $("#s-updated").textContent = clock(d.updated);
-      $("#n-deals").textContent = d.deals.length;
-      $("#n-gold").textContent = d.goldbox.length;
       $("#live span").textContent = `${ago(d.updated)}更新`;
+      if (n === 0) document.querySelector(".controls").hidden = true;
       renderChips(); render();
     })
     .catch(() => {
