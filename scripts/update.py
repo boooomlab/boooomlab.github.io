@@ -2,7 +2,7 @@
 boooomlab 酷澎低價雷達：每小時執行一次
 1. 用酷澎 Partners API 抓價（金盒特價、分類熱銷、輪流搜尋關鍵字）
 2. 把價格變化存進 history.json.gz（只存「價格有變」的時間點，檔案很小）
-3. 判斷低價標籤，輸出網頁要用的 site/data/deals.json
+3. 找出「歷史新低」（比近 30 天最低價再低 3% 以上），輸出 site/data/deals.json
 
 金鑰只從環境變數 COUPANG_ACCESS_KEY / COUPANG_SECRET_KEY 讀取，不會印出或寫進檔案。
 """
@@ -26,12 +26,8 @@ HOUR = 3600
 DAY = 24 * HOUR
 
 # ---- 低價規則 ----
-GLITCH_RATIO = 0.5      # 1 小時內價格砍半以上 → 疑似標錯價
-GLITCH_WINDOW = 2.5 * HOUR
 NEWLOW_MIN_TRACK = 7 * DAY   # 要累積 7 天紀錄才判斷歷史新低
 NEWLOW_MARGIN = 0.97         # 比 30 天最低價再低 3% 以上
-BIGDROP_RATIO = 0.6          # 比近 7 天常見價低 4 成以上
-BIGDROP_MIN_TRACK = 2 * DAY
 DEAL_TTL = 24 * HOUR         # 每個低價最多顯示 24 小時
 KEEP_DAYS = 31
 
@@ -260,6 +256,29 @@ KEYWORDS = [
 ]
 
 
+# 酷澎不同 API 回傳的分類名稱不一致，統一成網站上的分類
+GROUPS = {
+    "保健營養": ["健康", "保健"],
+    "食品飲料": ["食品", "食物", "飲料"],
+    "美妝保養": ["美容", "美麗", "美妝"],
+    "母嬰童裝": ["分娩", "嬰兒", "母嬰", "童裝"],
+    "家電 3C": ["消費者電子", "數位", "家電", "電腦", "手機"],
+    "廚房用品": ["廚房", "廚具"],
+    "居家生活": ["生活", "家庭", "家具", "居家"],
+    "服飾配件": ["服裝", "服飾", "配件", "鞋"],
+    "運動戶外": ["運動", "休閒", "休閑", "戶外"],
+    "寵物用品": ["寵物"],
+    "文具玩具": ["文具", "辦公", "玩具", "興趣", "愛好", "書籍"],
+}
+
+
+def group_of(cat):
+    for g, keys in GROUPS.items():
+        if any(k in (cat or "") for k in keys):
+            return g
+    return "其他"
+
+
 # ---------------- API ----------------
 class Api:
     def __init__(self):
@@ -424,17 +443,12 @@ def update_item(rec, obs, now):
     ref = None
     min30 = None
     if pts:
-        prev_price, prev_seen = pts[-1][1], rec["s"]
+        prev_price, prev_seen = pts[-1][1], rec["s"]  # noqa
         typ7 = typical_price(pts, prev_seen, now, 7 * DAY)
         min30 = min_price(pts, prev_seen, now, 30 * DAY)
         ref = typ7 or prev_price
-        if now - prev_seen <= GLITCH_WINDOW and price <= prev_price * GLITCH_RATIO:
-            tags.append("glitch")
-            ref = max(ref, prev_price)
         if now - rec["f"] >= NEWLOW_MIN_TRACK and min30 and price <= min30 * NEWLOW_MARGIN:
             tags.append("newlow")
-        if now - rec["f"] >= BIGDROP_MIN_TRACK and typ7 and price <= typ7 * BIGDROP_RATIO:
-            tags.append("bigdrop")
         if prev_price != price:
             pts.append([now, price])
     else:
@@ -471,7 +485,7 @@ def run(history_path, out_dir):
     meta.setdefault("started", now)
 
     api = Api()
-    seen, goldbox_ids = fetch_all(api, meta, now)
+    seen, _ = fetch_all(api, meta, now)
     print(f"✅ 這次抓到 {len(seen)} 個商品，呼叫 {api.calls} 次，失敗 {api.errors} 次")
 
     if not seen:
@@ -515,29 +529,15 @@ def run(history_path, out_dir):
     deals = []
     for pid, rec in history.items():
         d = rec.get("d")
-        if not d:
+        if not d or "newlow" not in d.get("tags", []):
             continue
         price = rec["p"][-1][1]
         ref = d.get("ref") or price
+        off = round(max(0, 1 - price / ref) * 100) if ref else 0
         deals.append({
             "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
-            "cat": rec.get("c", "") or "其他", "rocket": rec.get("r", False),
-            "price": price, "ref": ref, "min30": d.get("min30"),
-            "off": round(max(0, 1 - price / ref) * 100) if ref else 0,
-            "tags": d["tags"], "at": d["at"],
-        })
-
-    goldbox = []
-    for pid in goldbox_ids:
-        rec = history.get(pid)
-        if not rec:
-            continue
-        price = rec["p"][-1][1]
-        typ = typical_price(rec["p"][:-1], rec["p"][-1][0], now, 7 * DAY) if len(rec["p"]) > 1 else None
-        goldbox.append({
-            "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
-            "cat": rec.get("c", "") or "其他", "rocket": rec.get("r", False), "price": price,
-            "ref": typ, "off": round(max(0, 1 - price / typ) * 100) if typ else 0,
+            "group": group_of(rec.get("c", "")), "rocket": rec.get("r", False),
+            "price": price, "ref": ref, "min30": d.get("min30"), "off": off, "at": d["at"],
         })
 
     os.makedirs(out_dir, exist_ok=True)
@@ -547,13 +547,12 @@ def run(history_path, out_dir):
         "tracked": len(history),
         "seen_this_run": len(seen),
         "deals": deals,
-        "goldbox": goldbox,
     }
     with open(os.path.join(out_dir, "deals.json"), "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     with gzip.open(history_path, "wt", encoding="utf-8") as f:
         json.dump(store, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"🎯 低價 {len(deals)} 個，金盒 {len(goldbox)} 個，累計追蹤 {len(history)} 個商品")
+    print(f"🎯 歷史新低 {len(deals)} 個，累計追蹤 {len(history)} 個商品")
 
 
 if __name__ == "__main__":
