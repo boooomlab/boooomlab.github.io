@@ -434,11 +434,21 @@ ORIG_MAX_AGE = 3 * DAY
 
 def apply_orig(history, path, now):
     """讀 prices/orig.json，把酷澎商品頁上的原價放進商品紀錄"""
-    try:
-        with open(path, encoding="utf-8") as f:
-            items = json.load(f).get("items", {})
-    except (OSError, ValueError):
-        items = {}
+    # 讀 prices/ 底下所有原價檔（每天一個），同一商品取最新的紀錄
+    import glob
+    items = {}
+    folder = os.path.dirname(path) or "."
+    for fp in sorted(glob.glob(os.path.join(folder, "*.json"))):
+        try:
+            with open(fp, encoding="utf-8") as f:
+                data = json.load(f)
+        except (OSError, ValueError):
+            continue
+        for pid, e in (data.get("items") or {}).items():
+            if not isinstance(e, dict):
+                continue
+            if pid not in items or e.get("t", 0) >= items[pid].get("t", 0):
+                items[pid] = e
     used = 0
     for pid, rec in history.items():
         e = items.get(pid)
