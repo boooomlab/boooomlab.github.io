@@ -428,87 +428,31 @@ def fetch_all(api, meta, now):
     return seen, goldbox_ids
 
 
-# ---------------- 酷澎商品頁：原價 ----------------
-PAGE_REFRESH = 6 * HOUR      # 同一商品 6 小時內不重抓
-PAGE_MAX_PER_RUN = 60
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+# ---------------- 酷澎商品頁原價（由你的電腦抓好上傳） ----------------
+ORIG_MAX_AGE = 3 * DAY
 
 
-def page_prices(pid, item, vendor):
-    """讀商品頁的 schema.org 資料，回傳 (特價, 劃線原價)；抓不到回傳 None"""
-    qs = urllib.parse.urlencode({k: v for k, v in (("itemId", item), ("vendorItemId", vendor)) if v})
-    url = f"https://www.tw.coupang.com/vp/products/{pid}" + ("?" + qs if qs else "")
-    req = urllib.request.Request(url, headers={
-        "User-Agent": UA, "Accept": "text/html,application/xhtml+xml",
-        "Accept-Language": "zh-TW,zh;q=0.9",
-    })
+def apply_orig(history, path, now):
+    """讀 prices/orig.json，把酷澎商品頁上的原價放進商品紀錄"""
     try:
-        with urllib.request.urlopen(req, timeout=20) as r:
-            html = r.read().decode("utf-8", "replace")
-    except urllib.error.HTTPError as e:
-        return ("blocked", e.code)
-    except Exception as e:
-        return ("error", repr(e)[:80])
-    import re
-    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.S):
-        try:
-            data = json.loads(block)
-        except ValueError:
+        with open(path, encoding="utf-8") as f:
+            items = json.load(f).get("items", {})
+    except (OSError, ValueError):
+        items = {}
+    used = 0
+    for pid, rec in history.items():
+        e = items.get(pid)
+        if not e or now - e.get("t", 0) > ORIG_MAX_AGE:
+            rec.pop("o", None)
             continue
-        if not isinstance(data, dict) or data.get("@type") != "Product":
-            continue
-        offers = data.get("offers") or {}
-        if isinstance(offers, list):
-            offers = offers[0] if offers else {}
-        try:
-            sale = int(round(float(offers.get("price"))))
-        except (TypeError, ValueError):
-            continue
-        specs = offers.get("priceSpecification") or []
-        if isinstance(specs, dict):
-            specs = [specs]
-        orig = None
-        for sp in specs:
-            if "Strikethrough" in str(sp.get("priceType", "")):
-                try:
-                    orig = int(round(float(sp.get("price"))))
-                except (TypeError, ValueError):
-                    pass
-        return (sale, orig)
-    return ("noprice", len(html))
-
-
-def refresh_page_prices(history, pids, meta, now):
-    """替今日特價（和歷史新低）抓酷澎頁面上的原價"""
-    if now < meta.get("page_backoff", 0):
-        print("⏸️ 商品頁先前被擋，暫停抓原價")
-        return
-    done = blocked = 0
-    for pid in pids:
-        rec = history.get(pid)
-        if not rec or done >= PAGE_MAX_PER_RUN:
-            continue
-        price = rec["p"][-1][1]
-        if rec.get("ot") and now - rec["ot"] < PAGE_REFRESH and rec.get("op") == price:
-            continue
-        res = page_prices(pid, rec.get("it", ""), rec.get("vi", ""))
-        done += 1
-        time.sleep(1.5)
-        if isinstance(res[0], int):
-            sale, orig = res
-            rec["ot"], rec["op"] = now, price
-            rec["o"] = orig if orig and orig > price else None
-            blocked = 0
+        cur = rec["p"][-1][1]
+        orig = e.get("orig")
+        if orig and orig > cur:
+            rec["o"] = orig
+            used += 1
         else:
-            print(f"  ⚠️ 商品頁 {pid}: {res[0]} {res[1]}")
-            if res[0] == "blocked":
-                blocked += 1
-                if blocked >= 3:
-                    meta["page_backoff"] = now + 6 * HOUR
-                    print("  ⏸️ 連續被擋，6 小時內不再抓商品頁")
-                    break
-    print(f"🏷️ 商品頁原價：檢查 {done} 個")
+            rec.pop("o", None)
+    print(f"🏷️ 酷澎原價：{used} 個商品有原價")
 
 
 # ---------------- 價格分析 ----------------
@@ -582,7 +526,7 @@ def prune(history, now):
             pts.pop(0)
 
 
-def run(history_path, out_dir):
+def run(history_path, out_dir, orig_path="prices/orig.json"):
     now = int(time.time())
     try:
         with gzip.open(history_path, "rt", encoding="utf-8") as f:
@@ -643,8 +587,7 @@ def run(history_path, out_dir):
 
     prune(history, now)
 
-    low_ids = [pid for pid, rec in history.items() if "newlow" in (rec.get("d") or {}).get("tags", [])]
-    refresh_page_prices(history, list(dict.fromkeys(goldbox_ids + low_ids)), meta, now)
+    apply_orig(history, orig_path, now)
 
     deals = []
     for pid, rec in history.items():
@@ -697,5 +640,6 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--history", default="history.json.gz")
     ap.add_argument("--out", default="site/data")
+    ap.add_argument("--orig", default="prices/orig.json")
     a = ap.parse_args()
-    run(a.history, a.out)
+    run(a.history, a.out, a.orig)
