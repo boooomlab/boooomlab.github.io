@@ -195,7 +195,7 @@
   <footer>
     <p><strong>本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。</strong>你的購買價格不會因此改變。</p>
     <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。</p>
-    <p>「今日特價」是酷澎每天更新的金盒特價商品。劃線價格是本站記錄到的平常價格，不是酷澎標示的原價；「省 %」是和這個平常價格比較。</p>
+    <p>「今日特價」是酷澎每天更新的金盒特價商品。劃線價格是酷澎商品頁標示的原價；抓不到原價時，改用本站記錄到的平常價格。顯示的特價可能是 WOW 會員價。</p>
     <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「省 %」是和近 7 天最常見的價格比較。</p>
     <p>© boooomlab</p>
   </footer>
@@ -221,6 +221,11 @@
 
   const source = () => state.view === "low" ? shown(state.data) : (state.data.today || []);
 
+  const disc = x => {
+    const base = x.orig && x.orig > x.price ? x.orig : (x.ref && x.ref > x.price ? x.ref : 0);
+    return base ? 1 - x.price / base : 0;
+  };
+
   function renderTabs() {
     document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", t.dataset.view === state.view));
   }
@@ -245,7 +250,7 @@
       list = list.filter(x => x.name.toLowerCase().includes(q));
     }
     const by = {
-      off: (a, b) => b.off - a.off,
+      off: (a, b) => disc(b) - disc(a),
       new: (a, b) => (b.at || b.since || 0) - (a.at || a.since || 0),
       price: (a, b) => a.price - b.price,
     }[state.sort];
@@ -255,9 +260,11 @@
   function card(x) {
     const low = state.view === "low";
     const badge = low ? `<span class="tag newlow">歷史新低</span>` : `<span class="tag today">今日特價</span>`;
-    const hasRef = x.ref && x.ref > x.price && x.off >= 1;
-    const was = hasRef ? `<span class="was" title="本站記錄的平常價格">$${money(x.ref)}</span>` : "";
-    const off = hasRef ? `<span class="off">省 ${x.off}%</span>` : "";
+    // 優先用酷澎商品頁的原價；沒有時才用本站記錄的平常價
+    const base = x.orig && x.orig > x.price ? x.orig : (x.ref && x.ref > x.price ? x.ref : null);
+    const pct = base ? Math.round((1 - x.price / base) * 100) : 0;
+    const was = base && pct >= 1 ? `<span class="was" title="${x.orig ? "酷澎標示的原價" : "本站記錄的平常價格"}">$${money(base)}</span>` : "";
+    const off = was ? `<span class="off">省 ${pct}%</span>` : "";
     const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : "";
     const right = low ? `${ago(x.at)}發現` : "";
     return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
