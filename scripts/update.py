@@ -351,7 +351,12 @@ def normalize(raw, source):
         return None
     if price <= 0:
         return None
+    url = raw.get("productUrl", "")
+    deep = urllib.parse.unquote(urllib.parse.parse_qs(urllib.parse.urlparse(url).query).get("deep_link_value", [""])[0])
+    q = urllib.parse.parse_qs(urllib.parse.urlparse(deep).query)
     return {
+        "item": (q.get("itemId") or [""])[0],
+        "vendor": (q.get("vendorItemId") or [""])[0],
         "id": pid,
         "name": str(raw.get("productName", "")).strip(),
         "image": raw.get("productImage", ""),
@@ -423,6 +428,89 @@ def fetch_all(api, meta, now):
     return seen, goldbox_ids
 
 
+# ---------------- 酷澎商品頁：原價 ----------------
+PAGE_REFRESH = 6 * HOUR      # 同一商品 6 小時內不重抓
+PAGE_MAX_PER_RUN = 60
+UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+      "(KHTML, like Gecko) Chrome/131.0 Safari/537.36")
+
+
+def page_prices(pid, item, vendor):
+    """讀商品頁的 schema.org 資料，回傳 (特價, 劃線原價)；抓不到回傳 None"""
+    qs = urllib.parse.urlencode({k: v for k, v in (("itemId", item), ("vendorItemId", vendor)) if v})
+    url = f"https://www.tw.coupang.com/vp/products/{pid}" + ("?" + qs if qs else "")
+    req = urllib.request.Request(url, headers={
+        "User-Agent": UA, "Accept": "text/html,application/xhtml+xml",
+        "Accept-Language": "zh-TW,zh;q=0.9",
+    })
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            html = r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:
+        return ("blocked", e.code)
+    except Exception as e:
+        return ("error", repr(e)[:80])
+    import re
+    for block in re.findall(r'<script[^>]*application/ld\+json[^>]*>(.*?)</script>', html, re.S):
+        try:
+            data = json.loads(block)
+        except ValueError:
+            continue
+        if not isinstance(data, dict) or data.get("@type") != "Product":
+            continue
+        offers = data.get("offers") or {}
+        if isinstance(offers, list):
+            offers = offers[0] if offers else {}
+        try:
+            sale = int(round(float(offers.get("price"))))
+        except (TypeError, ValueError):
+            continue
+        specs = offers.get("priceSpecification") or []
+        if isinstance(specs, dict):
+            specs = [specs]
+        orig = None
+        for sp in specs:
+            if "Strikethrough" in str(sp.get("priceType", "")):
+                try:
+                    orig = int(round(float(sp.get("price"))))
+                except (TypeError, ValueError):
+                    pass
+        return (sale, orig)
+    return ("noprice", len(html))
+
+
+def refresh_page_prices(history, pids, meta, now):
+    """替今日特價（和歷史新低）抓酷澎頁面上的原價"""
+    if now < meta.get("page_backoff", 0):
+        print("⏸️ 商品頁先前被擋，暫停抓原價")
+        return
+    done = blocked = 0
+    for pid in pids:
+        rec = history.get(pid)
+        if not rec or done >= PAGE_MAX_PER_RUN:
+            continue
+        price = rec["p"][-1][1]
+        if rec.get("ot") and now - rec["ot"] < PAGE_REFRESH and rec.get("op") == price:
+            continue
+        res = page_prices(pid, rec.get("it", ""), rec.get("vi", ""))
+        done += 1
+        time.sleep(1.5)
+        if isinstance(res[0], int):
+            sale, orig = res
+            rec["ot"], rec["op"] = now, price
+            rec["o"] = orig if orig and orig > price else None
+            blocked = 0
+        else:
+            print(f"  ⚠️ 商品頁 {pid}: {res[0]} {res[1]}")
+            if res[0] == "blocked":
+                blocked += 1
+                if blocked >= 3:
+                    meta["page_backoff"] = now + 6 * HOUR
+                    print("  ⏸️ 連續被擋，6 小時內不再抓商品頁")
+                    break
+    print(f"🏷️ 商品頁原價：檢查 {done} 個")
+
+
 # ---------------- 價格分析 ----------------
 def segments(points, last_seen, since):
     """把價格變化點轉成 (價格, 持續秒數) 片段，只取 since 之後的部分"""
@@ -477,6 +565,8 @@ def update_item(rec, obs, now):
         if obs.get(k_obs):
             rec[k_rec] = obs[k_obs]
     rec["r"] = obs.get("rocket", False)
+    if obs.get("item"):
+        rec["it"], rec["vi"] = obs["item"], obs.get("vendor", "")
     return tags, ref, min30
 
 
@@ -553,6 +643,9 @@ def run(history_path, out_dir):
 
     prune(history, now)
 
+    low_ids = [pid for pid, rec in history.items() if "newlow" in (rec.get("d") or {}).get("tags", [])]
+    refresh_page_prices(history, list(dict.fromkeys(goldbox_ids + low_ids)), meta, now)
+
     deals = []
     for pid, rec in history.items():
         d = rec.get("d")
@@ -565,6 +658,7 @@ def run(history_path, out_dir):
             "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
             "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
             "price": price, "ref": ref, "min30": d.get("min30"), "off": off, "at": d["at"],
+            "orig": rec.get("o"),
         })
 
     # 今日特價：酷澎金盒特價（每天更新），附上本站記錄的平常價格
@@ -580,7 +674,7 @@ def run(history_path, out_dir):
             "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
             "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
             "price": price, "ref": typ if off >= 1 else None, "off": off,
-            "since": rec.get("g", now),
+            "orig": rec.get("o"), "since": rec.get("g", now),
         })
 
     os.makedirs(out_dir, exist_ok=True)
