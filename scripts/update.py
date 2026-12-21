@@ -272,9 +272,28 @@ GROUPS = {
 }
 
 
-def group_of(cat):
+# 沒有分類資料時（例如金盒商品），用商品名稱判斷
+NAME_HINTS = {
+    "保健營養": ["維他命", "魚油", "益生菌", "葉黃素", "膠原", "蛋白粉", "乳清", "肌酸", "B群", "鈣", "保健"],
+    "寵物用品": ["貓", "狗", "寵物", "犬"],
+    "母嬰童裝": ["嬰兒", "嬰幼", "寶寶", "兒童", "童裝", "尿布", "奶瓶", "奶粉", "孕"],
+    "美妝保養": ["面膜", "精華", "乳液", "化妝", "卸妝", "防曬", "洗面", "口紅", "粉底", "保濕", "香水", "護手", "眼霜"],
+    "食品飲料": ["罐頭", "咖啡", "茶", "零食", "餅乾", "泡麵", "飲料", "果汁", "牛奶", "堅果", "巧克力", "米", "麵", "醬", "油,", "橄欖油", "水 ", "礦泉水"],
+    "家電 3C": ["耳機", "充電", "行動電源", "螢幕", "鍵盤", "滑鼠", "SSD", "記憶卡", "筆電", "平板", "手錶", "吸塵器", "清淨機", "除濕機", "電風扇", "氣炸鍋", "電鍋", "吹風機", "喇叭", "USB"],
+    "廚房用品": ["鍋", "保鮮盒", "便當盒", "保溫", "杯", "碗", "盤", "刀", "砧板", "廚房"],
+    "服飾配件": ["內衣", "內褲", "塑身", "背心", "睡衣", "居家服", "居家套裝", "襯衫", "外套", "T恤", "褲", "裙", "襪", "鞋", "帽", "包包"],
+    "運動戶外": ["運動", "瑜珈", "啞鈴", "露營", "登山", "自行車", "腳踏車", "行李箱"],
+    "文具玩具": ["樂高", "玩具", "積木", "拼圖", "文具", "筆記本", "書"],
+    "居家生活": ["衛生紙", "濕紙巾", "紙巾", "洗衣", "柔軟精", "洗碗", "垃圾袋", "沐浴", "洗髮", "牙膏", "牙刷", "收納", "枕頭", "棉被", "毛巾", "清潔"],
+}
+
+
+def group_of(cat, name=""):
     for g, keys in GROUPS.items():
         if any(k in (cat or "") for k in keys):
+            return g
+    for g, keys in NAME_HINTS.items():
+        if any(k in (name or "") for k in keys):
             return g
     return "其他"
 
@@ -485,7 +504,7 @@ def run(history_path, out_dir):
     meta.setdefault("started", now)
 
     api = Api()
-    seen, _ = fetch_all(api, meta, now)
+    seen, goldbox_ids = fetch_all(api, meta, now)
     print(f"✅ 這次抓到 {len(seen)} 個商品，呼叫 {api.calls} 次，失敗 {api.errors} 次")
 
     if not seen:
@@ -519,6 +538,14 @@ def run(history_path, out_dir):
             if now - deal["at"] > DEAL_TTL or obs["price"] > deal["price"]:
                 rec.pop("d", None)
 
+    # 記錄商品這一輪進入金盒的時間
+    gset = set(goldbox_ids)
+    for pid, rec in history.items():
+        if pid in gset:
+            rec.setdefault("g", now)
+        else:
+            rec.pop("g", None)
+
     # 這次沒出現的商品 → 下架低價
     for pid, rec in history.items():
         if pid not in seen and "d" in rec:
@@ -536,8 +563,24 @@ def run(history_path, out_dir):
         off = round(max(0, 1 - price / ref) * 100) if ref else 0
         deals.append({
             "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
-            "group": group_of(rec.get("c", "")), "rocket": rec.get("r", False),
+            "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
             "price": price, "ref": ref, "min30": d.get("min30"), "off": off, "at": d["at"],
+        })
+
+    # 今日特價：酷澎金盒特價（每天更新），附上本站記錄的平常價格
+    today = []
+    for pid in goldbox_ids:
+        rec = history.get(pid)
+        if not rec:
+            continue
+        price = rec["p"][-1][1]
+        typ = typical_price(rec["p"][:-1], rec["p"][-1][0], now, 7 * DAY) if len(rec["p"]) > 1 else None
+        off = round(max(0, 1 - price / typ) * 100) if typ else 0
+        today.append({
+            "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
+            "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
+            "price": price, "ref": typ if off >= 1 else None, "off": off,
+            "since": rec.get("g", now),
         })
 
     os.makedirs(out_dir, exist_ok=True)
@@ -547,12 +590,13 @@ def run(history_path, out_dir):
         "tracked": len(history),
         "seen_this_run": len(seen),
         "deals": deals,
+        "today": today,
     }
     with open(os.path.join(out_dir, "deals.json"), "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     with gzip.open(history_path, "wt", encoding="utf-8") as f:
         json.dump(store, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"🎯 歷史新低 {len(deals)} 個，累計追蹤 {len(history)} 個商品")
+    print(f"🎯 歷史新低 {len(deals)} 個，今日特價 {len(today)} 個，累計追蹤 {len(history)} 個商品")
 
 
 if __name__ == "__main__":
