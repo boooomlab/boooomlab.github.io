@@ -94,7 +94,11 @@
   .now{font:24px/1 var(--round);color:var(--ink)}
   .now small{font-size:15px;margin-right:1px}
   .off{font-size:13px;font-weight:700;color:var(--sky-deep);background:var(--sky-soft);border-radius:8px;padding:2px 7px}
-  .meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px}
+  .was{font-size:14px;color:var(--muted);text-decoration:line-through}
+  .meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;min-height:1.6em}
+  .cta{display:block;margin-top:4px;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:10px 8px;
+       font:15px/1.2 var(--round);transition:background .15s}
+  .card:hover .cta{background:var(--sky-deep)}
 
   /* empty */
   .empty{grid-column:1/-1;background:var(--card);border-radius:24px;padding:40px 24px;text-align:center;border:2px dashed var(--line)}
@@ -139,6 +143,8 @@
     .now{font-size:20px}
     .off{font-size:12px}
     .meta{flex-direction:column;gap:0}
+    .cta{padding:9px 6px;font-size:14px;border-radius:10px}
+    .was{font-size:12px}
     .meta span{white-space:nowrap}
   }
   @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -189,8 +195,8 @@
   <footer>
     <p><strong>本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。</strong>你的購買價格不會因此改變。</p>
     <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。</p>
-    <p>「今日特價」是酷澎每天更新的金盒特價商品；有「便宜 %」的，是比本站記錄到的平常價格還低。</p>
-    <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「便宜 %」是和近 7 天最常見的價格比較，不用酷澎標示的原價。</p>
+    <p>「今日特價」是酷澎每天更新的金盒特價商品。劃線價格是本站記錄到的平常價格，不是酷澎標示的原價；「省 %」是和這個平常價格比較。</p>
+    <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「省 %」是和近 7 天最常見的價格比較。</p>
     <p>© boooomlab</p>
   </footer>
 </div>
@@ -249,10 +255,12 @@
   function card(x) {
     const low = state.view === "low";
     const badge = low ? `<span class="tag newlow">歷史新低</span>` : `<span class="tag today">今日特價</span>`;
-    const off = x.off >= 1 ? `<span class="off">便宜 ${x.off}%</span>` : "";
-    const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : (x.ref ? `平常 $${money(x.ref)}` : "");
+    const hasRef = x.ref && x.ref > x.price && x.off >= 1;
+    const was = hasRef ? `<span class="was" title="本站記錄的平常價格">$${money(x.ref)}</span>` : "";
+    const off = hasRef ? `<span class="off">省 ${x.off}%</span>` : "";
+    const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : "";
     const right = low ? `${ago(x.at)}發現` : "";
-    return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener">
+    return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <div class="tags">${badge}</div>
@@ -260,8 +268,9 @@
       </div>
       <div class="info">
         <p class="name">${esc(x.name)}</p>
-        <div class="price"><span class="now"><small>$</small>${money(x.price)}</span>${off}</div>
-        <div class="meta"><span>${esc(left)}</span><span>${esc(right)}</span></div>
+        <div class="price"><span class="now"><small>$</small>${money(x.price)}</span>${was}${off}</div>
+        ${left || right ? `<div class="meta"><span>${esc(left)}</span><span>${esc(right)}</span></div>` : ""}
+        <span class="cta">去酷澎購買</span>
       </div>
     </a>`;
   }
