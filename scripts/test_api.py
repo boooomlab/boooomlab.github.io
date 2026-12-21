@@ -60,24 +60,20 @@ def call(path: str, params: dict):
 
 
 def main():
-    try:
-        with urllib.request.urlopen("https://ipinfo.io/json", timeout=10) as r:
-            info = json.loads(r.read())
-            print(f"🌐 執行位置：{info.get('country')} / {info.get('org')}\n")
-    except Exception:
-        pass
-
-    any_ok = False
-    for base in BASES:
-        for name, endpoint, params in TESTS:
-            status, body = call(base + endpoint, params)
-            ok = status == 200
-            any_ok = any_ok or ok
-            print(f"{'✅' if ok else '❌'} {name}  {base}{endpoint}  →  {status}")
-            print("   " + body[:600].replace("\n", " "))
-            print()
-
-    print("結論：" + ("✅ 至少一個端點成功，GitHub 可以用！" if any_ok else "❌ 全部失敗，請把上面的結果貼給 Claude"))
+    """印出每個端點第一個商品的所有欄位（不含網址參數），找原價欄位"""
+    base = BASES[0]
+    for name, endpoint, params in TESTS:
+        status, body = call(base + endpoint, params)
+        print(f"== {name} → {status}")
+        try:
+            data = json.loads(body).get("data")
+            if isinstance(data, dict):
+                data = data.get("productData")
+            for item in (data or [])[:3]:
+                print({k: (v if not str(v).startswith("http") else "<url>") for k, v in item.items()})
+        except Exception as e:
+            print("   parse error", e, body[:200])
+        print()
 
 
 if __name__ == "__main__":
