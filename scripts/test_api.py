@@ -1,9 +1,6 @@
 """
-酷澎 Partners API 連線測試
-- 金鑰從環境變數 COUPANG_ACCESS_KEY / COUPANG_SECRET_KEY 讀取，不會印出來
-- 只印出每個端點的 HTTP 狀態碼和回應的前一小段，用來確認：
-  1. 從 GitHub 的雲端主機呼叫會不會被擋
-  2. 台灣 API 的正確網址和回傳格式
+測試：金盒特價 API 能不能一次拿到超過 30 個商品
+金鑰從環境變數讀取，不會印出來。
 """
 import hashlib
 import hmac
@@ -17,64 +14,50 @@ import urllib.request
 
 ACCESS_KEY = os.environ.get("COUPANG_ACCESS_KEY", "").strip()
 SECRET_KEY = os.environ.get("COUPANG_SECRET_KEY", "").strip()
-
 if not ACCESS_KEY or not SECRET_KEY:
-    print("❌ 找不到金鑰：請確認 GitHub Secrets 有設定 COUPANG_ACCESS_KEY 和 COUPANG_SECRET_KEY")
-    sys.exit(1)
+    sys.exit("❌ 找不到金鑰")
 
 HOST = "https://api-gateway.tw.coupang.com"
-BASES = [
-    "/v2/providers/affiliate_open_api/apis/openapi",
-    "/v2/providers/affiliate_open_api/apis/openapi/v1",
-]
-TESTS = [
-    ("商品搜尋", "/products/search", {"keyword": "衛生紙", "limit": "5"}),
-    ("金盒特價", "/products/goldbox", {}),
-    ("分類熱銷", "/products/bestcategories/1001", {"limit": "5"}),
-]
+BASE = "/v2/providers/affiliate_open_api/apis/openapi"
 
 
-def sign(method: str, path: str, query: str):
-    signed_date = time.strftime("%y%m%dT%H%M%SZ", time.gmtime())
-    message = signed_date + method + path + query
-    signature = hmac.new(SECRET_KEY.encode(), message.encode(), hashlib.sha256).hexdigest()
-    return (
-        f"CEA algorithm=HmacSHA256, access-key={ACCESS_KEY}, "
-        f"signed-date={signed_date}, signature={signature}"
-    )
-
-
-def call(path: str, params: dict):
+def call(path, params):
     query = urllib.parse.urlencode(params)
-    url = HOST + path + (("?" + query) if query else "")
-    req = urllib.request.Request(url, method="GET")
-    req.add_header("Authorization", sign("GET", path, query))
+    signed = time.strftime("%y%m%dT%H%M%SZ", time.gmtime())
+    sig = hmac.new(SECRET_KEY.encode(), (signed + "GET" + path + query).encode(), hashlib.sha256).hexdigest()
+    req = urllib.request.Request(HOST + path + ("?" + query if query else ""))
+    req.add_header("Authorization", f"CEA algorithm=HmacSHA256, access-key={ACCESS_KEY}, signed-date={signed}, signature={sig}")
     req.add_header("Content-Type", "application/json;charset=UTF-8")
     try:
         with urllib.request.urlopen(req, timeout=20) as r:
-            return r.status, r.read().decode("utf-8", "replace")
+            return r.status, json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        return e.code, e.read().decode("utf-8", "replace")
-    except Exception as e:  # 網路錯誤
+        return e.code, e.read().decode("utf-8", "replace")[:200]
+    except Exception as e:
         return None, repr(e)
 
 
-def main():
-    """印出每個端點第一個商品的所有欄位（不含網址參數），找原價欄位"""
-    base = BASES[0]
-    for name, endpoint, params in TESTS:
-        status, body = call(base + endpoint, params)
-        print(f"== {name} → {status}")
-        try:
-            data = json.loads(body).get("data")
-            if isinstance(data, dict):
-                data = data.get("productData")
-            for item in (data or [])[:3]:
-                print({k: (v if not str(v).startswith("http") else "<url>") for k, v in item.items()})
-        except Exception as e:
-            print("   parse error", e, body[:200])
-        print()
+TRIES = [
+    ("預設", {}),
+    ("limit=50", {"limit": 50}),
+    ("limit=100", {"limit": 100}),
+    ("size=100", {"size": 100}),
+    ("pageSize=100", {"pageSize": 100}),
+    ("page=2", {"page": 2}),
+    ("offset=30", {"offset": 30}),
+    ("subId", {"subId": "boooomlab"}),
+]
 
-
-if __name__ == "__main__":
-    main()
+base_ids = None
+for label, params in TRIES:
+    status, body = call(BASE + "/products/goldbox", params)
+    if isinstance(body, dict):
+        data = body.get("data") or []
+        ids = [str(x.get("productId")) for x in data]
+        if base_ids is None:
+            base_ids = set(ids)
+        new = len(set(ids) - base_ids)
+        print(f"{label:14} → HTTP {status}, rCode={body.get('rCode')}, 商品 {len(ids)} 個, 和預設不同的 {new} 個")
+    else:
+        print(f"{label:14} → HTTP {status}, {body}")
+    time.sleep(1)
