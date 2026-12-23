@@ -87,6 +87,7 @@
   .tag{font-size:12px;font-weight:700;line-height:1;padding:6px 9px;border-radius:999px;border:1.5px solid var(--ink);background:#fff;color:var(--ink)}
   .tag.newlow{background:var(--sky);color:#fff;border-color:var(--sky-deep)}
   .tag.today{background:var(--signal)}
+  .tag.drop{background:#FF6B4A;color:#fff;border-color:#C8452A}
   .rocket{position:absolute;right:8px;bottom:8px;font-size:11px;background:#fff;border-radius:999px;padding:3px 8px;color:var(--sky-deep);font-weight:700}
   .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:6px;flex:1}
   .name{font-size:14px;line-height:1.45;margin:0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.9em}
@@ -195,7 +196,7 @@
   <footer>
     <p><strong>本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。</strong>你的購買價格不會因此改變。</p>
     <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。</p>
-    <p>「今日特價」是酷澎每天更新的金盒特價商品。劃線價格是酷澎商品頁標示的原價；抓不到原價時，改用本站記錄到的平常價格。顯示的特價可能是 WOW 會員價。</p>
+    <p>「今日特價」包含酷澎每天更新的「金盒特價」，以及比本站記錄的近 7 天常見價便宜 20% 以上的「今日降價」商品。劃線價格是本站記錄到的平常價格，不是酷澎標示的原價；顯示的價格可能是 WOW 會員價。</p>
     <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「省 %」是和近 7 天最常見的價格比較。</p>
     <p>© boooomlab</p>
   </footer>
@@ -259,14 +260,15 @@
 
   function card(x) {
     const low = state.view === "low";
-    const badge = low ? `<span class="tag newlow">歷史新低</span>` : `<span class="tag today">今日特價</span>`;
+    const badge = low ? `<span class="tag newlow">歷史新低</span>`
+      : x.kind === "drop" ? `<span class="tag drop">今日降價</span>` : `<span class="tag today">金盒特價</span>`;
     // 優先用酷澎商品頁的原價；沒有時才用本站記錄的平常價
     const base = x.orig && x.orig > x.price ? x.orig : (x.ref && x.ref > x.price ? x.ref : null);
     const pct = base ? Math.round((1 - x.price / base) * 100) : 0;
     const was = base && pct >= 1 ? `<span class="was" title="${x.orig ? "酷澎標示的原價" : "本站記錄的平常價格"}">$${money(base)}</span>` : "";
     const off = was ? `<span class="off">省 ${pct}%</span>` : "";
     const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : "";
-    const right = low ? `${ago(x.at)}發現` : "";
+    const right = low ? `${ago(x.at)}發現` : (x.kind === "drop" ? `${ago(x.since)}降價` : "");
     return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
