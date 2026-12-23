@@ -29,6 +29,9 @@ DAY = 24 * HOUR
 NEWLOW_MIN_TRACK = 7 * DAY   # 要累積 7 天紀錄才判斷歷史新低
 NEWLOW_MARGIN = 0.97         # 比 30 天最低價再低 3% 以上
 DEAL_TTL = 24 * HOUR         # 每個低價最多顯示 24 小時
+DROP_RATIO = 0.8             # 今日降價：比近 7 天常見價便宜 20% 以上
+DROP_MIN_TRACK = 2 * DAY     # 至少追蹤 2 天才判斷
+DROP_MAX = 200
 KEEP_DAYS = 31
 
 CATEGORY_IDS = list(range(1001, 1041))   # 自動探測哪些分類有資料
@@ -627,8 +630,28 @@ def run(history_path, out_dir, orig_path="prices/orig.json"):
             "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
             "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
             "price": price, "ref": typ if off >= 1 else None, "off": off,
-            "orig": rec.get("o"), "since": rec.get("g", now),
+            "orig": rec.get("o"), "since": rec.get("g", now), "kind": "gold",
         })
+
+    # 今日降價：這次有抓到、比近 7 天常見價便宜 20% 以上的商品（金盒以外）
+    gold_set = set(goldbox_ids)
+    drops = []
+    for pid in seen:
+        rec = history.get(pid)
+        if not rec or pid in gold_set or now - rec["f"] < DROP_MIN_TRACK:
+            continue
+        price = rec["p"][-1][1]
+        typ = typical_price(rec["p"], rec["s"], now, 7 * DAY)
+        if not typ or price > typ * DROP_RATIO:
+            continue
+        drops.append({
+            "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
+            "group": group_of(rec.get("c", ""), rec.get("n", "")), "rocket": rec.get("r", False),
+            "price": price, "ref": typ, "off": round((1 - price / typ) * 100),
+            "orig": rec.get("o"), "since": rec["p"][-1][0], "kind": "drop",
+        })
+    drops.sort(key=lambda x: -x["off"])
+    today += drops[:DROP_MAX]
 
     os.makedirs(out_dir, exist_ok=True)
     payload = {
@@ -643,7 +666,7 @@ def run(history_path, out_dir, orig_path="prices/orig.json"):
         json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
     with gzip.open(history_path, "wt", encoding="utf-8") as f:
         json.dump(store, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"🎯 歷史新低 {len(deals)} 個，今日特價 {len(today)} 個，累計追蹤 {len(history)} 個商品")
+    print(f"🎯 歷史新低 {len(deals)} 個，今日特價 {len(today)} 個（其中今日降價 {min(len(drops), DROP_MAX)} 個），累計追蹤 {len(history)} 個商品")
 
 
 if __name__ == "__main__":
