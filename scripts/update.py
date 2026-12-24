@@ -527,6 +527,34 @@ def update_item(rec, obs, now):
     return tags, ref, min30
 
 
+def export_products(history, out_dir, now):
+    """每個商品一個價格紀錄檔（data/p/<id>.json），再加一個搜尋用的索引（data/index.json）"""
+    import glob
+    pdir = os.path.join(out_dir, "p")
+    os.makedirs(pdir, exist_ok=True)
+    for f in glob.glob(os.path.join(pdir, "*.json")):
+        os.remove(f)
+    index = []
+    for pid, rec in history.items():
+        pts = rec["p"]
+        if not pts or not rec.get("n"):
+            continue
+        price = pts[-1][1]
+        low = min(v for _, v in pts)
+        typ = typical_price(pts, rec["s"], now, 7 * DAY) or price
+        group = group_of(rec.get("c", ""), rec.get("n", ""))
+        with open(os.path.join(pdir, f"{pid}.json"), "w", encoding="utf-8") as f:
+            json.dump({
+                "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
+                "group": group, "rocket": rec.get("r", False),
+                "first": rec["f"], "last": rec["s"], "points": pts,
+            }, f, ensure_ascii=False, separators=(",", ":"))
+        index.append([pid, rec.get("n", ""), price, low, typ, group, rec["s"]])
+    with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
+        json.dump({"updated": now, "items": index}, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"🗃️ 匯出 {len(index)} 個商品的價格紀錄")
+
+
 def prune(history, now):
     cutoff = now - KEEP_DAYS * DAY
     for pid in list(history):
@@ -654,6 +682,7 @@ def run(history_path, out_dir, orig_path="prices/orig.json"):
     today += drops[:DROP_MAX]
 
     os.makedirs(out_dir, exist_ok=True)
+    export_products(history, out_dir, now)
     payload = {
         "updated": now,
         "started": meta["started"],
