@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>商品價格歷史（預覽）｜boooomlab</title>
+<title>歷史價格（預覽）｜boooomlab</title>
 <link rel="icon" href="favicon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -21,7 +21,7 @@
   body{margin:0;background:var(--paper);color:var(--text);font:16px/1.6 var(--body)}
   a{color:inherit}
   img{display:block;max-width:100%}
-  button{font:inherit;color:inherit}
+  button,input{font:inherit;color:inherit}
   :focus-visible{outline:3px solid var(--sky-deep);outline-offset:2px}
   .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -37,23 +37,41 @@
   .brand b{font:22px/1 var(--round);color:var(--ink)}
   .back{font-size:14px;text-decoration:none;border:2px solid var(--ink);background:var(--card);border-radius:999px;padding:6px 14px}
   .note{background:var(--signal);border:2px solid var(--ink);border-radius:14px;padding:8px 14px;font-size:14px;margin:0 0 12px}
-  .picker{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 2px 14px}
-  .picker::-webkit-scrollbar{display:none}
-  .pick{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:999px;padding:6px 14px;font-size:14px;cursor:pointer;white-space:nowrap;max-width:200px;overflow:hidden;text-overflow:ellipsis}
-  .pick[aria-pressed="true"]{border-color:var(--ink);background:var(--ink);color:#fff}
+  /* 查歷史價格 */
+  .finder{position:relative;margin-bottom:16px}
+  .finder label{display:block;font:18px/1.3 var(--round);color:var(--ink);margin-bottom:8px}
+  .box{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:0 14px;height:54px}
+  .box svg{flex:none;color:var(--muted)}
+  .box input{flex:1;border:0;outline:0;background:none;font-size:16px;height:100%}
+  .results{list-style:none;margin:8px 0 0;padding:6px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;max-height:420px;overflow:auto}
+  .results:empty{display:none}
+  .results a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-radius:12px;text-decoration:none}
+  .results a:hover,.results a:focus-visible{background:var(--sky-soft)}
+  .results .n{grid-column:1/-1;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .results .p{font:18px/1.2 var(--round);color:var(--ink)}
+  .results .lo{font-size:13px;color:var(--muted);align-self:center;text-align:right}
+  .results .msg{padding:10px 12px;font-size:14px;color:var(--muted)}
 </style>
 <div class="wrap">
   <header class="bar">
-    <a class="brand" href="./" aria-label="boooomlab 首頁"><img src="logo.png" alt=""><b>boooomlab</b></a>
-    <a class="back" href="./">回到清單</a>
+    <a class="brand" href="preview-cards.html" aria-label="boooomlab 首頁"><img src="logo.png" alt=""><b>boooomlab</b></a>
+    <a class="back" href="preview-cards.html">回到清單</a>
   </header>
-  <p class="note">預覽：用本站真實價格紀錄做的 8 個範例，點下面切換。</p>
-  <div class="picker" id="picker" role="group" aria-label="範例商品"></div>
+  <p class="note">預覽版：歷史價格頁和查詢功能，正式首頁還沒換。</p>
+  <div class="finder">
+    <label for="hq">查商品歷史價格</label>
+    <div class="box">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="hq" type="search" placeholder="輸入商品名稱，或貼上酷澎商品連結" autocomplete="off">
+    </div>
+    <ul class="results" id="results" aria-live="polite"></ul>
+  </div>
 </div>
 
 <style>
   .band{background:#F3FAFD;border:1.5px solid #CFE8F3;border-radius:28px;padding:24px;
         display:grid;grid-template-columns:300px minmax(0,1fr);gap:28px;align-items:center}
+  .band[hidden]{display:none}
   .tile{background:#fff;border:1.5px solid var(--line);border-radius:22px;aspect-ratio:1;padding:14px;position:relative}
   .tile img{width:100%;height:100%;object-fit:contain}
   .tile .tag{position:absolute;left:12px;top:12px}
@@ -68,20 +86,27 @@
   .save{margin-left:auto;background:var(--ink);color:#fff;border-radius:14px;padding:10px 14px;text-align:center;line-height:1.15}
   .save b{display:block;font:26px/1 var(--round)}
   .save span{font-size:13px}
-  .verdict{margin:14px 0 18px;font-size:16px;color:var(--text)}
+  .verdict{margin:14px 0 18px;font-size:16px}
   .cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 36px;background:var(--ink);color:#fff;
        border-radius:999px;font:19px/1 var(--round);text-decoration:none;border:2px solid var(--ink)}
   .cta:hover{background:#fff;color:var(--ink)}
+  .empty{background:var(--card);border-radius:24px;padding:36px 24px;text-align:center}
+  .empty h2{font:22px/1.3 var(--round);color:var(--ink);margin:0 0 6px}
+  .empty p{margin:0;color:var(--muted)}
   @media (max-width:720px){
     .band{grid-template-columns:1fr;padding:16px;gap:16px;border-radius:22px}
-    .tile{max-width:230px;width:100%;margin:0 auto}
+    .tile{max-width:220px;width:100%;margin:0 auto}
     .ticket{padding:14px 16px;gap:12px}
     .ticket .now{font-size:44px}
     .cta{display:flex;width:100%}
   }
 </style>
 <main class="wrap">
-  <section class="band" aria-labelledby="name">
+  <section class="empty" id="empty">
+    <h2>想知道現在買划不划算？</h2>
+    <p>在上面輸入商品名稱，就能看到本站記錄的價格走勢。</p>
+  </section>
+  <section class="band" id="band" aria-labelledby="name" hidden>
     <div class="tile"><img id="img" alt=""><span class="tag" id="tag" hidden></span></div>
     <div class="info">
       <h1 id="name"></h1>
@@ -98,6 +123,7 @@
 
 <style>
   .trend{background:var(--card);border-radius:24px;padding:20px 20px 12px;margin-top:16px}
+  .trend[hidden]{display:none}
   .trend h2{font:20px/1.3 var(--round);color:var(--ink);margin:0 0 6px}
   .chart{position:relative}
   #svg{width:100%;height:280px;display:block;touch-action:pan-y}
@@ -106,7 +132,7 @@
   @media (max-width:720px){.trend{padding:16px 12px 8px;border-radius:20px}#svg{height:230px}}
 </style>
 <div class="wrap">
-  <section class="trend" aria-labelledby="h-trend">
+  <section class="trend" id="trend" aria-labelledby="h-trend" hidden>
     <h2 id="h-trend">價格走勢</h2>
     <div class="chart"><svg id="svg" role="img" aria-label="價格走勢圖"></svg><div class="tip" id="tip"></div></div>
   </section>
@@ -115,7 +141,6 @@
 
 <script>
 {
-  const DATA = [{"id":"694341399887876","name":"Kao 花王 MegRhythm 美舒律 日本製 NEW 新柔舒 蒸氣眼罩 薰衣草 5片 2盒","image":"https://image9.coupangcdn.com/image/retail/images/4316282978230-22b4310e-d302-4c31-be22-7a00c07067f8.png","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-ed3486f0d16da740&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D694341399887876%26itemId%3D611032703549497%26vendorItemId%3D611032703451170&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D694341399887876%26itemId%3D611032703549497%26vendorItemId%3D611032703451170%26traceid%3DV0-113-ed3486f0d16da740%26pt%3D0%26slot%3D26","group":"居家生活","rocket":true,"first":1797645605,"last":1798079737,"points":[[1797645605,302],[1797666669,545],[1797747349,550],[1797769354,545],[1797821952,550],[1797837398,545],[1798010903,280]]},{"id":"164197543395342","name":"PLUS PERFECT 理想 金緻316七層複合金平底鍋 28cm 無蓋 台灣製造 1個","image":"https://image12.coupangcdn.com/image/retail/images/58216061984205-20c50385-3756-47ec-b767-3fdd4e488f4a.jpg","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-2c05bb9a032218bd&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D164197543395342%26itemId%3D164197543395343%26vendorItemId%3D164198432604163&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D164197543395342%26itemId%3D164197543395343%26vendorItemId%3D164198432604163%26traceid%3DV0-113-2c05bb9a032218bd%26pt%3D0%26slot%3D49","group":"廚房用品","rocket":true,"first":1797645605,"last":1798079737,"points":[[1797645605,684],[1797896040,720],[1797921642,684],[1798079737,394]]},{"id":"287727798960133","name":"Tefal 特福 極致黑艷 28cm 深不沾平底鍋 B2250695 1個","image":"https://image12.coupangcdn.com/image/retail/images/329965649592730-9d46688d-2dea-429a-8fe7-e13cc16b71c7.png","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-f65dcfb18c515ac9&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D287727798960133%26itemId%3D287727798960134%26vendorItemId%3D287728767827970&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D287727798960133%26itemId%3D287727798960134%26vendorItemId%3D287728767827970%26traceid%3DV0-113-f65dcfb18c515ac9%26pt%3D0%26slot%3D9","group":"廚房用品","rocket":true,"first":1797645605,"last":1798079737,"points":[[1797645605,626],[1797728096,558],[1797769354,658],[1797788614,599],[1797872065,541],[1797972632,481],[1797988917,441],[1798010903,541],[1798043735,599],[1798079737,499]]},{"id":"622919486931034","name":"DTAudio oppo Wired 耳塞式 耳機 3.5mm/Type-C 接口 線控 白色 OP-21 1個 1年保固","image":"https://image3.coupangcdn.com/image/retail/images/2025/11/18/9/9/a57235b4-2d76-48f0-88d0-157e47494d92.jpg","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-5db9995f3b8f259e&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D622919486931034%26itemId%3D622919486816346%26vendorItemId%3D622919486931007&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D622919486931034%26itemId%3D622919486816346%26vendorItemId%3D622919486931007%26traceid%3DV0-113-5db9995f3b8f259e%26pt%3D0%26slot%3D99","group":"家電 3C","rocket":true,"first":1797645605,"last":1798079737,"points":[[1797645605,119],[1797666669,115],[1797788614,199],[1798062947,115]]},{"id":"21008955343331","name":"KIDSCOMO 男童花生上下衣套裝","image":"https://image10.coupangcdn.com/image/rs_quotation_api/gruzr2zy/f731edd599a44d88b8666dba20415de1.jpg","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-441256975edb9b30&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D21008955343331%26itemId%3D21026199002338%26vendorItemId%3D21093178254806&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D21008955343331%26itemId%3D21026199002338%26vendorItemId%3D21093178254806%26traceid%3DV0-113-441256975edb9b30%26pt%3D0%26slot%3D29","group":"母嬰童裝","rocket":false,"first":1797645605,"last":1798079737,"points":[[1797645605,590],[1797802401,596],[1797951524,568],[1797972632,391]]},{"id":"601560459411459","name":"ECO Clean 豆腐貓砂 7L 2.8kg 綠茶 6袋","image":"https://image5.coupangcdn.com/image/vendor_inventory/1de7/daca4e241fad3590b327df08ccde4cf953c903aa6ce6b054047f02446723.png","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-86d500fab63e7cc6&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D601560459411459%26itemId%3D321787795554311%26vendorItemId%3D661419259101186&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D601560459411459%26itemId%3D321787795554311%26vendorItemId%3D661419259101186%26traceid%3DV0-113-86d500fab63e7cc6%26pt%3D0%26slot%3D65","group":"寵物用品","rocket":false,"first":1797645605,"last":1798079737,"points":[[1797645605,650],[1797666669,899],[1797823002,812],[1798010903,650]]},{"id":"699100114485306","name":"小木馬 組合式啞鈴組 附護腕 顏色隨機 2個 + 護手 顏色隨機 2個","image":"https://ads-partners.tw.coupang.com/image1/gQaD_VvDTM7qZSicgfZ6THSvTSfLb3hUUqcpvUVcBn_yyo1idzSlgnjLVxrpYE8ravtFd2hMfFv7xnxiwRnOqjfqtWWeeWMwBdOlYI5xLqV8bGITvQQy9KA_spexUmTDEfMiN7y2oMAM0HH3QUCCjtrlHnHjS46jNlQTS3EPLSrC_uXj58NuDGoC7tmey-Zw0Qu5g0UmjhflKPKwgZ2TJ8qUx7KKviqSeu_pTAXw6D7dHFWa7yM2OenOHwGiARebJBksu46DT6kQ5sFy1j7vwXXkmWOlzjVlNk4xEQcIdeyM06_8V0BoxXri3N4EkKV2C4VjvopxWDx-Gq78974Z1vHgHw==","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-153-279e0604d6c56529&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D699100114485306%26itemId%3D699100114599995%26vendorItemId%3D699100114583594&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D699100114485306%26itemId%3D699100114599995%26vendorItemId%3D699100114583594%26traceid%3DV0-153-279e0604d6c56529%26requestId%3D20261224103618162030232014%26token%3D31850C%257CGM%26pt%3D0%26slot%3D8&vtm_channel=open_search","group":"運動戶外","rocket":true,"first":1797717934,"last":1798079737,"points":[[1797717934,669],[1797802401,631],[1797837398,520],[1797988917,640],[1798079737,520]]},{"id":"225124766662656","name":"Pampers 幫寶適 日本境內版 極上守護巧虎晚安褲 超吸收 15~28 公斤 2XL 120片","image":"https://image7.coupangcdn.com/image/retail/images/92455677253021-8da03ba5-4787-4872-b757-e4ed44c7564b.jpg","url":"https://coupang.onelink.me/yowQ?pid=coupang_partners&c=AF0686983&is_retargeting=true&af_reengagement_window=7d&af_c_id=AF0686983&af_sub5=TWAFSDP&af_click_lookback=7d&af_sub4=V0-113-7d169100b797068c&deep_link_value=coupang%3A%2F%2Fproduct%3FpId%3D225124766662656%26itemId%3D664619714478176%26vendorItemId%3D664619714379847&af_r=https%3A%2F%2Flink.tw.coupang.com%2Fre2%2FTWAFSDP%3Flptag%3DAF0686983%26pageKey%3D225124766662656%26itemId%3D664619714478176%26vendorItemId%3D664619714379847%26traceid%3DV0-113-7d169100b797068c%26pt%3D0%26slot%3D49","group":"母嬰童裝","rocket":true,"first":1797645605,"last":1798079737,"points":[[1797645605,3010],[1797769354,1350],[1797837398,1591],[1798079737,1350]]}];
   const DAY = 86400, $ = id => document.getElementById(id);
   const money = n => Number(n).toLocaleString("zh-TW");
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -135,19 +160,61 @@
     return p[p.length - 1][1];
   }
 
-  let cur = 0;
-  function renderPicker() {
-    $("picker").innerHTML = DATA.map((x, i) =>
-      `<button class="pick" data-i="${i}" aria-pressed="${i === cur}">${esc(x.name)}</button>`).join("");
+  /* ---------- 查歷史價格 ---------- */
+  let INDEX = null, loading = null;
+  const loadIndex = () => loading ||= fetch("data/index.json", {cache: "no-cache"})
+    .then(r => r.json()).then(d => (INDEX = d.items));
+  function search(q) {
+    q = q.trim();
+    if (!q) return [];
+    const id = (q.match(/products\/(\d{6,})/) || q.match(/^\d{6,}$/) || [])[1] || (q.match(/^\d{6,}$/) || [])[0];
+    if (id) return INDEX.filter(r => r[0] === id);
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return INDEX.filter(r => { const n = r[1].toLowerCase(); return terms.every(t => n.includes(t)); })
+      .sort((a, b) => b[6] - a[6]).slice(0, 30);
+  }
+  async function showResults() {
+    const q = $("hq").value, ul = $("results");
+    if (!q.trim()) { ul.innerHTML = ""; return; }
+    if (!INDEX) { ul.innerHTML = `<li class="msg">載入商品清單中…</li>`; await loadIndex(); }
+    const rows = search(q);
+    ul.innerHTML = rows.length ? rows.map(r =>
+      `<li><a href="#p${esc(r[0])}"><span class="n">${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
+      : `<li class="msg">本站還沒追蹤到這個商品。試試更短的關鍵字，例如品牌名稱。</li>`;
+  }
+  let timer;
+  $("hq").addEventListener("input", () => { clearTimeout(timer); timer = setTimeout(showResults, 150); });
+  $("hq").addEventListener("focus", loadIndex, {once: true});
+  $("results").addEventListener("click", e => { if (e.target.closest("a")) { $("results").innerHTML = ""; $("hq").value = ""; } });
+
+  /* ---------- 商品頁 ---------- */
+  let cur = null;
+  async function openFromHash() {
+    const id = location.hash.replace(/^#p/, "");
+    if (!/^\d+$/.test(id)) { cur = null; $("empty").hidden = false; $("band").hidden = $("trend").hidden = true; return; }
+    try {
+      const r = await fetch(`data/p/${id}.json`, {cache: "no-cache"});
+      if (!r.ok) throw new Error(r.status);
+      cur = await r.json();
+    } catch {
+      cur = null;
+      $("empty").hidden = false; $("band").hidden = $("trend").hidden = true;
+      $("empty").querySelector("h2").textContent = "找不到這個商品";
+      $("empty").querySelector("p").textContent = "它可能已經超過 30 天沒有出現在酷澎的熱銷清單。可以在上面再查一次。";
+      return;
+    }
+    $("empty").hidden = true; $("band").hidden = $("trend").hidden = false;
+    document.title = `${cur.name}｜歷史價格｜boooomlab`;
+    render();
+    scrollTo({top: 0});
   }
 
   function render() {
-    const x = DATA[cur], p = x.points;
+    const x = cur, p = x.points;
     const price = p[p.length - 1][1], typ = typical(p, x.last);
     const prices = p.map(v => v[1]), low = Math.min(...prices);
     const off = typ > price ? Math.round((1 - price / typ) * 100) : 0;
     const isLow = price <= low && Math.max(...prices) > low;
-
     $("img").src = x.image; $("img").alt = x.name;
     $("name").textContent = x.name;
     $("now").textContent = money(price);
@@ -169,10 +236,11 @@
   const svg = $("svg"), tip = $("tip");
   let geo = null;
   function draw() {
-    const x = DATA[cur], p = x.points;
+    if (!cur) return;
+    const x = cur, p = x.points;
     const W = svg.clientWidth || 600, H = svg.clientHeight || 260;
     const L = 8, R = W < 500 ? 96 : 104, T = 20, B = 26;
-    const t0 = p[0][0], t1 = x.last;
+    const t0 = p[0][0], t1 = Math.max(x.last, t0 + 3600);
     const prices = p.map(v => v[1]), typ = typical(p, x.last);
     const low = Math.min(...prices), high = Math.max(...prices);
     let lo = Math.min(low, typ), hi = Math.max(high, typ);
@@ -180,25 +248,18 @@
     lo = Math.max(0, lo - pad); hi += pad;
     const X = t => L + (t - t0) / Math.max(1, t1 - t0) * (W - L - R);
     const Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
-
     let d = "";
     p.forEach(([t, v], i) => { d += i ? ` H${X(t).toFixed(1)} V${Y(v).toFixed(1)}` : `M${X(t).toFixed(1)} ${Y(v).toFixed(1)}`; });
     d += ` H${X(t1).toFixed(1)}`;
     const area = `${d} V${H - B} H${X(t0).toFixed(1)} Z`;
-
-    // 右側直接標註：平常、最低、最高（太近就合併，避免重疊）
     const marks = [];
-    const add = (v, text, color) => {
-      const near = marks.find(m => Math.abs(Y(m.v) - Y(v)) < 18);
-      if (!near) marks.push({v, text, color});
-    };
+    const add = (v, text, color) => { if (!marks.find(m => Math.abs(Y(m.v) - Y(v)) < 18)) marks.push({v, text, color}); };
     add(typ, `平常 $${money(typ)}`, "var(--text)");
     if (low < typ) add(low, `最低 $${money(low)}`, "var(--drop)");
     if (high > typ) add(high, `最高 $${money(high)}`, "var(--muted)");
     const labels = marks.map(m =>
       `<line x1="${L}" x2="${W - R + 4}" y1="${Y(m.v)}" y2="${Y(m.v)}" stroke="${m.color}" stroke-width="1" stroke-dasharray="4 5" opacity=".55"/>
        <text x="${W - R + 10}" y="${Y(m.v) + 4}" font-size="${W < 500 ? 12 : 13}" font-weight="700" fill="${m.color}">${esc(m.text)}</text>`).join("");
-
     const dates = [];
     const start = new Date(t0 * 1000); start.setHours(0, 0, 0, 0);
     let lastX = -1e9;
@@ -210,23 +271,19 @@
     }
     const end = p[p.length - 1][1];
     svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    svg.innerHTML = `
-      ${dates.join("")}
-      <path d="${area}" fill="var(--sky-soft)"/>
-      ${labels}
+    svg.innerHTML = `${dates.join("")}<path d="${area}" fill="var(--sky-soft)"/>${labels}
       <path d="${d}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linejoin="round"/>
       <circle cx="${X(t1)}" cy="${Y(end)}" r="7" fill="var(--sky)" stroke="var(--ink)" stroke-width="2.5"/>
       <line id="cursor" y1="${T}" y2="${H - B}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>`;
     geo = {X, Y, L, R, W, t0, t1};
   }
-
   function priceAt(t) {
-    const p = DATA[cur].points; let v = p[0][1];
-    for (const [pt, pv] of p) { if (pt <= t) v = pv; else break; }
+    let v = cur.points[0][1];
+    for (const [pt, pv] of cur.points) { if (pt <= t) v = pv; else break; }
     return v;
   }
   function hover(e) {
-    if (!geo) return;
+    if (!geo || !cur) return;
     const r = svg.getBoundingClientRect();
     const px = Math.min(Math.max(e.clientX - r.left, geo.L), geo.W - geo.R);
     const t = geo.t0 + (px - geo.L) / (geo.W - geo.L - geo.R) * (geo.t1 - geo.t0);
@@ -239,20 +296,10 @@
   svg.addEventListener("pointerdown", hover);
   svg.addEventListener("pointerleave", () => { tip.style.display = "none"; svg.querySelector("#cursor")?.setAttribute("visibility", "hidden"); });
 
-  $("picker").addEventListener("click", e => {
-    const b = e.target.closest(".pick"); if (!b) return;
-    cur = +b.dataset.i; renderPicker(); render();
-  });
   const ro = new ResizeObserver(() => draw());
   ro.observe(svg);
-  const fromHash = () => {
-    const id = location.hash.replace(/^#p/, "");
-    const i = DATA.findIndex(x => x.id === id);
-    if (i >= 0) cur = i;
-  };
-  addEventListener("hashchange", () => { fromHash(); renderPicker(); render(); });
-  fromHash();
-  renderPicker(); render();
+  addEventListener("hashchange", openFromHash);
+  openFromHash();
 }
 </script>
 </body>
