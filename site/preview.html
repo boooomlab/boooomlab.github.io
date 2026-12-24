@@ -245,6 +245,13 @@
   });
   const ro = new ResizeObserver(() => draw());
   ro.observe(svg);
+  const fromHash = () => {
+    const id = location.hash.replace(/^#p/, "");
+    const i = DATA.findIndex(x => x.id === id);
+    if (i >= 0) cur = i;
+  };
+  addEventListener("hashchange", () => { fromHash(); renderPicker(); render(); });
+  fromHash();
   renderPicker(); render();
 }
 </script>
