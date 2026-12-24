@@ -97,9 +97,31 @@
   .off{font-size:13px;font-weight:700;color:var(--sky-deep);background:var(--sky-soft);border-radius:8px;padding:2px 7px}
   .was{font-size:14px;color:var(--muted);text-decoration:line-through}
   .meta{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:6px;min-height:1.6em}
-  .cta{display:block;margin-top:4px;text-align:center;background:var(--ink);color:#fff;border-radius:12px;padding:10px 8px;
+  .cta{display:block;margin-top:0;text-align:center;text-decoration:none;background:var(--ink);color:#fff;border-radius:12px;padding:10px 8px;
        font:15px/1.2 var(--round);transition:background .15s}
-  .card:hover .cta{background:var(--sky-deep)}
+  .cta:hover{background:var(--sky-deep)}
+  .hit{display:flex;flex-direction:column;flex:1;text-decoration:none;color:inherit}
+  .card:has(.hit:hover){border-color:var(--ink)}
+  .card:hover{border-color:transparent}
+  .acts{padding:0 14px 14px;display:flex;flex-direction:column;gap:8px}
+  .hist{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--sky-deep);
+        text-decoration:none;padding:4px 0;align-self:flex-start}
+  .hist:hover{text-decoration:underline}
+  .finder{position:relative;margin-top:16px}
+  .finder label{display:block;font:18px/1.3 var(--round);color:var(--ink);margin-bottom:8px}
+  .fbox{display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--ink);border-radius:16px;padding:0 14px;height:54px}
+  .fbox svg{flex:none;color:var(--muted)}
+  .fbox input{flex:1;border:0;outline:0;background:none;font-size:16px;height:100%}
+  .fres{list-style:none;margin:8px 0 0;padding:6px;background:var(--card);border:1.5px solid var(--line);border-radius:16px;max-height:380px;overflow:auto;
+        position:absolute;left:0;right:0;z-index:10;box-shadow:0 12px 30px #0002}
+  .fres:empty{display:none}
+  .fres a{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:10px 12px;border-radius:12px;text-decoration:none}
+  .fres a:hover,.fres a:focus-visible{background:var(--sky-soft)}
+  .fres .n{grid-column:1/-1;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fres .p{font:18px/1.2 var(--round);color:var(--ink)}
+  .fres .lo{font-size:13px;color:var(--muted);align-self:center;text-align:right}
+  .fres .msg{padding:10px 12px;font-size:14px;color:var(--muted)}
+  .pnote{background:var(--signal);border:2px solid var(--ink);border-radius:14px;padding:8px 14px;font-size:14px;margin:0 0 12px}
 
   /* empty */
   .empty{grid-column:1/-1;background:var(--card);border-radius:24px;padding:40px 24px;text-align:center;border:2px dashed var(--line)}
@@ -145,6 +167,8 @@
     .off{font-size:12px}
     .meta{flex-direction:column;gap:0}
     .cta{padding:9px 6px;font-size:14px;border-radius:10px}
+    .acts{padding:0 10px 12px;gap:6px}
+    .hist{font-size:12px}
     .was{font-size:12px}
     .meta span{white-space:nowrap}
   }
@@ -170,6 +194,15 @@
     </div>
     <div class="hero-art" aria-hidden="true"><img src="logo.png" alt=""></div>
   </section>
+
+  <div class="finder">
+    <label for="fq">查商品歷史價格</label>
+    <div class="fbox">
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <input id="fq" type="search" placeholder="輸入商品名稱，或貼上酷澎商品連結" autocomplete="off">
+    </div>
+    <ul class="fres" id="fres" aria-live="polite"></ul>
+  </div>
 
   <div class="controls">
     <div class="tabs" role="tablist" aria-label="清單">
@@ -269,7 +302,9 @@
     const off = was ? `<span class="off">省 ${pct}%</span>` : "";
     const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : "";
     const right = low ? `${ago(x.at)}發現` : (x.kind === "drop" ? `${ago(x.since)}降價` : "");
-    return `<a class="card" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
+    const hist = `item.html#p${esc(x.id)}`;
+    return `<article class="card">
+      <a class="hit" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <div class="tags">${badge}</div>
@@ -279,9 +314,13 @@
         <p class="name">${esc(x.name)}</p>
         <div class="price"><span class="now"><small>$</small>${money(x.price)}</span>${was}${off}</div>
         ${left || right ? `<div class="meta"><span>${esc(left)}</span><span>${esc(right)}</span></div>` : ""}
-        <span class="cta">去酷澎購買</span>
       </div>
-    </a>`;
+      </a>
+      <div class="acts">
+        <a class="hist" href="${hist}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 12 L5 7 L8 9.5 L14 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>查看歷史價格</a>
+        <a class="cta" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">去酷澎購買</a>
+      </div>
+    </article>`;
   }
 
   function empty() {
@@ -341,6 +380,27 @@
     .catch(() => {
       grid.innerHTML = `<div class="empty"><h2>資料還沒準備好</h2><p>第一次更新完成後，商品就會出現在這裡。請過幾分鐘再重新整理。</p></div>`;
     });
+  // 查商品歷史價格
+  let IDX = null, ld = null;
+  const loadIdx = () => ld ||= fetch("data/index.json", {cache: "no-cache"}).then(r => r.json()).then(d => (IDX = d.items));
+  const findRows = q => {
+    q = q.trim(); if (!q) return [];
+    const id = (q.match(/products\/(\d{6,})/) || [])[1] || (q.match(/^\d{6,}$/) || [])[0];
+    if (id) return IDX.filter(r => r[0] === id);
+    const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
+    return IDX.filter(r => { const n = r[1].toLowerCase(); return terms.every(t => n.includes(t)); }).sort((a, b) => b[6] - a[6]).slice(0, 30);
+  };
+  let ft;
+  $("#fq").addEventListener("focus", loadIdx, {once: true});
+  $("#fq").addEventListener("input", () => { clearTimeout(ft); ft = setTimeout(async () => {
+    const q = $("#fq").value, ul = $("#fres");
+    if (!q.trim()) { ul.innerHTML = ""; return; }
+    if (!IDX) { ul.innerHTML = `<li class="msg">載入商品清單中…</li>`; await loadIdx(); }
+    const rows = findRows(q);
+    ul.innerHTML = rows.length ? rows.map(r => `<li><a href="item.html#p${esc(r[0])}"><span class="n">${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
+      : `<li class="msg">本站還沒追蹤到這個商品。試試更短的關鍵字，例如品牌名稱。</li>`;
+  }, 150); });
+  document.addEventListener("click", e => { if (!e.target.closest(".finder")) $("#fres").innerHTML = ""; });
 })();
 </script>
 </body>
