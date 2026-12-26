@@ -527,7 +527,7 @@ def update_item(rec, obs, now):
     return tags, ref, min30
 
 
-def process_seen(history, seen, now):
+def process_seen(history, seen, now, unseen_grace=0):
     """更新價格紀錄並判斷低價（酷澎、蝦皮共用）"""
     for pid, obs in seen.items():
         rec = history.get(pid)
@@ -557,8 +557,9 @@ def process_seen(history, seen, now):
                 rec.pop("d", None)
 
     # 這次沒出現的商品 → 下架低價
+    #（蝦皮每次只抓一部分關鍵字，所以給一段寬限時間）
     for pid, rec in history.items():
-        if pid not in seen and "d" in rec:
+        if pid not in seen and "d" in rec and now - rec["s"] > unseen_grace:
             rec.pop("d")
 
 

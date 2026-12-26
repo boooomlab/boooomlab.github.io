@@ -20,6 +20,7 @@ import update as U
 HOST = "https://open-api.affiliate.shopee.tw/graphql"
 PAGES = 2
 TIME_BUDGET = 12 * 60  # 秒；超過就先停，下次再抓
+SEEN_GRACE = 30 * 3600  # 一輪關鍵字可能要跑好幾次，這段時間內看過的商品都算「還在賣」
 LIMIT = 50
 FIELDS = "itemId shopId productName priceMin priceMax priceDiscountRate sales ratingStar shopName shopType imageUrl offerLink"
 QUERY = ("query($kw:String,$page:Int,$limit:Int){ productOfferV2(keyword:$kw, page:$page, limit:$limit, sortType:2)"
@@ -94,14 +95,20 @@ def normalize(n):
     }
 
 
-def fetch_all(api):
+def fetch_all(api, start=0):
+    """從上次停下的關鍵字接著抓；時間到就停，回傳 (商品, 下次的起點)"""
     seen = {}
-    print(f"🔎 蝦皮：{len(U.KEYWORDS)} 個關鍵字 × {PAGES} 頁")
+    kws = U.KEYWORDS
+    nk = len(kws)
+    start %= nk
+    print(f"🔎 蝦皮：{nk} 個關鍵字 × {PAGES} 頁，這次從第 {start} 個開始")
     t0 = time.time()
+    done = 0
     try:
-        for i, kw in enumerate(U.KEYWORDS):
+        for i in range(nk):
+            kw = kws[(start + i) % nk]
             if time.time() - t0 > TIME_BUDGET:
-                print(f"  ⏱️ 已經跑了 {int(time.time() - t0)} 秒，這次先停在第 {i} 個關鍵字")
+                print(f"  ⏱️ 已經跑了 {int(time.time() - t0)} 秒，這次抓了 {i} 個關鍵字，下次接著抓")
                 break
             if i % 20 == 0:
                 print(f"  …第 {i} 個關鍵字，已抓到 {len(seen)} 個商品，{int(time.time() - t0)} 秒", flush=True)
@@ -116,9 +123,10 @@ def fetch_all(api):
                         seen[p["id"]] = p
                 if not (res.get("pageInfo") or {}).get("hasNextPage"):
                     break
+            done = i + 1
     except Stop as e:
         print(f"  ⏸️ 蝦皮限制呼叫次數，這次先停在這裡：{e}")
-    return seen
+    return seen, (start + done) % nk
 
 
 def run(history_path, out_dir):
@@ -133,13 +141,14 @@ def run(history_path, out_dir):
     meta.setdefault("started", now)
 
     api = Api()
-    seen = fetch_all(api)
+    seen, nxt = fetch_all(api, meta.get("kw", 0))
     print(f"✅ 蝦皮這次抓到 {len(seen)} 個商品，呼叫 {api.calls} 次，失敗 {api.errors} 次")
     if not seen:
         print("❌ 蝦皮一個商品都沒抓到，保留舊資料")
         return
 
-    U.process_seen(history, seen, now)
+    meta["kw"] = nxt
+    U.process_seen(history, seen, now, unseen_grace=SEEN_GRACE)
     for pid, obs in seen.items():
         rec = history[pid]
         rec["sh"] = obs.get("shop", "")
@@ -165,9 +174,8 @@ def run(history_path, out_dir):
                                      "off": round(max(0, 1 - price / ref) * 100) if ref else 0}))
 
     drops = []
-    for pid in seen:
-        rec = history.get(pid)
-        if not rec or now - rec["f"] < U.DROP_MIN_TRACK:
+    for pid, rec in history.items():
+        if now - rec["s"] > SEEN_GRACE or now - rec["f"] < U.DROP_MIN_TRACK:
             continue
         price = rec["p"][-1][1]
         typ = U.typical_price(rec["p"], rec["s"], now, 7 * U.DAY)
