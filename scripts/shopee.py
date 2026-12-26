@@ -20,6 +20,9 @@ import update as U
 HOST = "https://open-api.affiliate.shopee.tw/graphql"
 PAGES = 2
 TIME_BUDGET = 12 * 60  # 秒；超過就先停，下次再抓
+MIN_PRICE = 30         # 低於這個價格的商品不追蹤
+MAX_SPREAD = 4         # 最高規格價 > 最低規格價 × 4 就不追蹤
+DATA_VERSION = 2       # 篩選規則改了就加 1，舊紀錄會重新累積
 SEEN_GRACE = 30 * 3600  # 一輪關鍵字可能要跑好幾次，這段時間內看過的商品都算「還在賣」
 LIMIT = 50
 FIELDS = "itemId shopId productName priceMin priceMax priceDiscountRate sales ratingStar shopName shopType imageUrl offerLink"
@@ -85,13 +88,18 @@ def normalize(n):
         price = int(round(float(n.get("priceMin") or n.get("price"))))
     except (KeyError, TypeError, ValueError):
         return None
-    if price <= 0:
+    try:
+        pmax = int(round(float(n.get("priceMax") or price)))
+    except (TypeError, ValueError):
+        pmax = price
+    # 太便宜的多半是配件或「$1 起」的佔位價；規格價差太大的也看不出真實價格
+    if price < MIN_PRICE or pmax > price * MAX_SPREAD:
         return None
     return {
         "id": pid, "name": str(n.get("productName", "")).strip(), "image": n.get("imageUrl", ""),
         "url": n.get("offerLink", ""), "cat": "", "rocket": False, "price": price,
         "shop": n.get("shopName", ""), "mall": n.get("shopType") or [],
-        "pmax": int(round(float(n.get("priceMax") or price))),
+        "pmax": pmax,
     }
 
 
@@ -138,6 +146,11 @@ def run(history_path, out_dir):
         store = {}
     history = store.setdefault("items", {})
     meta = store.setdefault("meta", {})
+    if meta.get("v") != DATA_VERSION:
+        print("🧹 蝦皮篩選規則更新，重新開始累積價格紀錄")
+        history.clear()
+        meta.clear()
+        meta["v"] = DATA_VERSION
     meta.setdefault("started", now)
 
     api = Api()
