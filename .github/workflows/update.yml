@@ -44,10 +44,11 @@ jobs:
 
       - name: 蝦皮抓價
         continue-on-error: true
+        timeout-minutes: 18
         env:
           SHOPEE_APP_ID: ${{ secrets.SHOPEE_APP_ID }}
           SHOPEE_APP_SECRET: ${{ secrets.SHOPEE_APP_SECRET }}
-        run: python scripts/shopee.py --history shopee_history.json.gz --out site/data
+        run: python -u scripts/shopee.py --history shopee_history.json.gz --out site/data
 
       - name: 存回歷史價格（data 分支只保留最新一份）
         run: |
