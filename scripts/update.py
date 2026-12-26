@@ -527,10 +527,45 @@ def update_item(rec, obs, now):
     return tags, ref, min30
 
 
-def export_products(history, out_dir, now):
+def process_seen(history, seen, now):
+    """更新價格紀錄並判斷低價（酷澎、蝦皮共用）"""
+    for pid, obs in seen.items():
+        rec = history.get(pid)
+        if rec is None:
+            rec = history[pid] = {"f": now, "s": now, "p": []}
+        tags, ref, min30 = update_item(rec, obs, now)
+        deal = rec.get("d")
+        # 已展示滿 24 小時的低價：下架，除非之後又出現更低的價格
+        if deal and now - deal["at"] > DEAL_TTL:
+            rec["x"] = deal["price"]
+            rec.pop("d", None)
+            deal = None
+        if "x" in rec:
+            if obs["price"] > rec["x"]:
+                rec.pop("x")      # 價格回升，之後再降可以重新上榜
+            elif obs["price"] >= rec["x"]:
+                tags = []         # 同樣的價格不重複上榜
+        if tags:
+            if "x" in rec and obs["price"] < rec["x"]:
+                rec.pop("x")
+            if not deal or obs["price"] < deal["price"]:
+                deal = {"at": now if not deal else deal["at"], "price": obs["price"]}
+            deal.update(tags=sorted(set(tags) | set(deal.get("tags", []))), ref=ref, min30=min30)
+            rec["d"] = deal
+        elif deal:
+            if now - deal["at"] > DEAL_TTL or obs["price"] > deal["price"]:
+                rec.pop("d", None)
+
+    # 這次沒出現的商品 → 下架低價
+    for pid, rec in history.items():
+        if pid not in seen and "d" in rec:
+            rec.pop("d")
+
+
+def export_products(history, out_dir, now, sub="p", index_name="index.json"):
     """每個商品一個價格紀錄檔（data/p/<id>.json），再加一個搜尋用的索引（data/index.json）"""
     import glob
-    pdir = os.path.join(out_dir, "p")
+    pdir = os.path.join(out_dir, sub)
     os.makedirs(pdir, exist_ok=True)
     for f in glob.glob(os.path.join(pdir, "*.json")):
         os.remove(f)
@@ -546,11 +581,11 @@ def export_products(history, out_dir, now):
         with open(os.path.join(pdir, f"{pid}.json"), "w", encoding="utf-8") as f:
             json.dump({
                 "id": pid, "name": rec.get("n", ""), "image": rec.get("i", ""), "url": rec.get("u", ""),
-                "group": group, "rocket": rec.get("r", False),
+                "group": group, "rocket": rec.get("r", False), "shop": rec.get("sh", ""),
                 "first": rec["f"], "last": rec["s"], "points": pts,
             }, f, ensure_ascii=False, separators=(",", ":"))
         index.append([pid, rec.get("n", ""), price, low, typ, group, rec["s"]])
-    with open(os.path.join(out_dir, "index.json"), "w", encoding="utf-8") as f:
+    with open(os.path.join(out_dir, index_name), "w", encoding="utf-8") as f:
         json.dump({"updated": now, "items": index}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"🗃️ 匯出 {len(index)} 個商品的價格紀錄")
 
@@ -586,32 +621,7 @@ def run(history_path, out_dir, orig_path="prices/orig.json"):
         print("❌ 一個商品都沒抓到，保留舊資料不更新")
         sys.exit(1)
 
-    for pid, obs in seen.items():
-        rec = history.get(pid)
-        if rec is None:
-            rec = history[pid] = {"f": now, "s": now, "p": []}
-        tags, ref, min30 = update_item(rec, obs, now)
-        deal = rec.get("d")
-        # 已展示滿 24 小時的低價：下架，除非之後又出現更低的價格
-        if deal and now - deal["at"] > DEAL_TTL:
-            rec["x"] = deal["price"]
-            rec.pop("d", None)
-            deal = None
-        if "x" in rec:
-            if obs["price"] > rec["x"]:
-                rec.pop("x")      # 價格回升，之後再降可以重新上榜
-            elif obs["price"] >= rec["x"]:
-                tags = []         # 同樣的價格不重複上榜
-        if tags:
-            if "x" in rec and obs["price"] < rec["x"]:
-                rec.pop("x")
-            if not deal or obs["price"] < deal["price"]:
-                deal = {"at": now if not deal else deal["at"], "price": obs["price"]}
-            deal.update(tags=sorted(set(tags) | set(deal.get("tags", []))), ref=ref, min30=min30)
-            rec["d"] = deal
-        elif deal:
-            if now - deal["at"] > DEAL_TTL or obs["price"] > deal["price"]:
-                rec.pop("d", None)
+    process_seen(history, seen, now)
 
     # 記錄商品這一輪進入金盒的時間
     gset = set(goldbox_ids)
@@ -620,11 +630,6 @@ def run(history_path, out_dir, orig_path="prices/orig.json"):
             rec.setdefault("g", now)
         else:
             rec.pop("g", None)
-
-    # 這次沒出現的商品 → 下架低價
-    for pid, rec in history.items():
-        if pid not in seen and "d" in rec:
-            rec.pop("d")
 
     prune(history, now)
 
