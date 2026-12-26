@@ -19,6 +19,7 @@ import update as U
 
 HOST = "https://open-api.affiliate.shopee.tw/graphql"
 PAGES = 2
+TIME_BUDGET = 12 * 60  # 秒；超過就先停，下次再抓
 LIMIT = 50
 FIELDS = "itemId shopId productName priceMin priceMax priceDiscountRate sales ratingStar shopName shopType imageUrl offerLink"
 QUERY = ("query($kw:String,$page:Int,$limit:Int){ productOfferV2(keyword:$kw, page:$page, limit:$limit, sortType:2)"
@@ -48,7 +49,7 @@ class Api:
             req.add_header("Authorization", f"SHA256 Credential={self.app}, Timestamp={ts}, Signature={sig}")
             self.calls += 1
             try:
-                with urllib.request.urlopen(req, timeout=25) as r:
+                with urllib.request.urlopen(req, timeout=15) as r:
                     data = json.loads(r.read().decode("utf-8"))
             except urllib.error.HTTPError as e:
                 print(f"  ⚠️ HTTP {e.code}")
@@ -96,8 +97,14 @@ def normalize(n):
 def fetch_all(api):
     seen = {}
     print(f"🔎 蝦皮：{len(U.KEYWORDS)} 個關鍵字 × {PAGES} 頁")
+    t0 = time.time()
     try:
-        for kw in U.KEYWORDS:
+        for i, kw in enumerate(U.KEYWORDS):
+            if time.time() - t0 > TIME_BUDGET:
+                print(f"  ⏱️ 已經跑了 {int(time.time() - t0)} 秒，這次先停在第 {i} 個關鍵字")
+                break
+            if i % 20 == 0:
+                print(f"  …第 {i} 個關鍵字，已抓到 {len(seen)} 個商品，{int(time.time() - t0)} 秒", flush=True)
             for page in range(1, PAGES + 1):
                 res = api.query({"kw": kw, "page": page, "limit": LIMIT})
                 time.sleep(0.4)
