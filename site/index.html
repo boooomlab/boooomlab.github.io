@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>boooomlab｜酷澎低價雷達</title>
-<meta name="description" content="每小時掃描酷澎熱門商品，只列出跌破 30 天最低價的歷史新低。">
+<title>boooomlab｜酷澎、蝦皮低價雷達</title>
+<meta name="description" content="每小時記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta name="theme-color" content="#29A6D2">
 <link rel="icon" href="favicon.png">
-<meta property="og:title" content="boooomlab｜酷澎低價雷達">
-<meta property="og:description" content="每小時掃描酷澎熱門商品，只列出跌破 30 天最低價的歷史新低。">
+<meta property="og:title" content="boooomlab｜酷澎、蝦皮低價雷達">
+<meta property="og:description" content="每小時記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta property="og:image" content="logo.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -58,6 +58,15 @@
             backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0 12px;margin-top:22px}
   .row{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
   .count{margin-right:auto;font:18px/1.3 var(--round);color:var(--ink);margin-top:0;margin-bottom:0}
+  .switch{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
+  .switch .tabs{margin-bottom:0}
+  .plat{display:flex;gap:8px}
+  .pf{border:2px solid var(--ink);background:var(--card);border-radius:14px;padding:8px 22px;font:18px/1.2 var(--round);cursor:pointer;color:var(--muted)}
+  .pf[aria-selected="true"]{color:#fff;background:var(--sky-deep);border-color:var(--ink)}
+  .pf[data-pf="sp"][aria-selected="true"]{background:#EE4D2D}
+  .mall{position:absolute;right:8px;bottom:8px;font-size:11px;background:#fff;border-radius:999px;padding:3px 8px;color:#EE4D2D;font-weight:700}
+  .fres .pl{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--sky-deep);vertical-align:1px}
+  .fres .pl.sp{background:#EE4D2D}
   .tabs{display:inline-flex;background:var(--card);border:2px solid var(--ink);border-radius:999px;padding:4px;gap:2px;margin-bottom:12px}
   .tab{border:0;background:none;border-radius:999px;padding:8px 20px;font:16px/1.2 var(--round);cursor:pointer;color:var(--muted)}
   .tab[aria-selected="true"]{background:var(--ink);color:#fff}
@@ -154,6 +163,8 @@
     .live{font-size:12px;padding:5px 10px}
     .controls{margin-top:12px;padding-top:10px}
     .tabs{display:flex}
+    .switch{flex-direction:column;align-items:stretch;gap:10px}
+    .plat .pf{flex:1;padding:8px 10px;font-size:16px}
     .tab{flex:1;padding:9px 8px;font-size:15px}
     .tools{width:100%}
     .count{width:100%;font-size:16px}
@@ -184,8 +195,8 @@
 
   <section class="hero" aria-labelledby="title">
     <div class="hero-copy">
-      <h1 id="title">酷澎低價雷達</h1>
-      <p>每天的酷澎今日特價一次看完，價格跌到 30 天最低的歷史新低也幫你抓出來。每小時更新。</p>
+      <h1 id="title">低價雷達</h1>
+      <p>酷澎和蝦皮的好價一次看完：今天剛降價的、跌到 30 天最低的歷史新低，都幫你抓出來。每小時更新。</p>
       <div class="stats">
         <div class="stat"><strong id="s-today">–</strong><span>今日特價</span></div>
         <div class="stat"><strong id="s-deals">–</strong><span>歷史新低</span></div>
@@ -199,15 +210,21 @@
     <label for="fq">查商品歷史價格</label>
     <div class="fbox">
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="fq" type="search" placeholder="輸入商品名稱，或貼上酷澎商品連結" autocomplete="off">
+      <input id="fq" type="search" placeholder="輸入商品名稱，或貼上商品連結" autocomplete="off">
     </div>
     <ul class="fres" id="fres" aria-live="polite"></ul>
   </div>
 
   <div class="controls">
+    <div class="switch">
+    <div class="plat" role="tablist" aria-label="平台">
+      <button class="pf" role="tab" data-pf="cp" aria-selected="true">酷澎</button>
+      <button class="pf" role="tab" data-pf="sp" aria-selected="false">蝦皮</button>
+    </div>
     <div class="tabs" role="tablist" aria-label="清單">
-      <button class="tab" role="tab" data-view="today" aria-selected="false">今日特價<span class="n" id="n-today"></span></button>
+      <button class="tab" role="tab" data-view="today" aria-selected="false"><span id="l-today">今日特價</span><span class="n" id="n-today"></span></button>
       <button class="tab" role="tab" data-view="low" aria-selected="false">歷史新低<span class="n" id="n-low"></span></button>
+    </div>
     </div>
     <div class="chips" id="chips" role="group" aria-label="分類"></div>
     <div class="row">
@@ -228,7 +245,8 @@
 
   <footer>
     <p><strong>本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。</strong>你的購買價格不會因此改變。</p>
-    <p>價格每小時記錄一次，實際價格與庫存以酷澎頁面為準。</p>
+    <p>酷澎與蝦皮的連結皆為分潤連結。價格每小時記錄一次，實際價格與庫存以酷澎、蝦皮頁面為準。</p>
+    <p>蝦皮的「今日降價」只和本站記錄的價格比較，不使用賣家標示的原價或折扣。</p>
     <p>「今日特價」包含酷澎每天更新的「金盒特價」，以及比本站記錄的近 7 天常見價便宜 20% 以上的「今日降價」商品。劃線價格是本站記錄到的平常價格，不是酷澎標示的原價；顯示的價格可能是 WOW 會員價。</p>
     <p>「歷史新低」是指比本站過去 30 天記錄到的最低價再低 3% 以上；「省 %」是和近 7 天最常見的價格比較。</p>
     <p>© boooomlab</p>
@@ -237,7 +255,12 @@
 
 <script>
 (() => {
-  const state = {view: "today", q: "", sort: "off", group: "all", data: null};
+  const state = {pf: "cp", view: "today", q: "", sort: "off", group: "all", data: null};
+  const DATA = {cp: null, sp: null};
+  const PF = {
+    cp: {name: "酷澎", file: "data/deals.json", hash: "p", today: "今日特價"},
+    sp: {name: "蝦皮", file: "data/shopee/deals.json", hash: "s", today: "今日降價"},
+  };
   const $ = s => document.querySelector(s);
   const grid = $("#grid"), chips = $("#chips");
   // 只露出真的有比平常便宜的歷史新低
@@ -293,6 +316,7 @@
 
   function card(x) {
     const low = state.view === "low";
+    const pf = PF[state.pf];
     const badge = low ? `<span class="tag newlow">歷史新低</span>`
       : x.kind === "drop" ? `<span class="tag drop">今日降價</span>` : `<span class="tag today">金盒特價</span>`;
     // 優先用酷澎商品頁的原價；沒有時才用本站記錄的平常價
@@ -302,13 +326,13 @@
     const off = was ? `<span class="off">省 ${pct}%</span>` : "";
     const left = low ? (x.min30 ? `之前最低 $${money(x.min30)}` : "") : "";
     const right = low ? `${ago(x.at)}發現` : (x.kind === "drop" ? `${ago(x.since)}降價` : "");
-    const hist = `item.html#p${esc(x.id)}`;
+    const hist = `item.html#${pf.hash}${esc(x.id)}`;
     return `<article class="card">
-      <a class="hit" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">
+      <a class="hit" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到${pf.name}購買">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
         <div class="tags">${badge}</div>
-        ${x.rocket ? `<span class="rocket">火箭速配</span>` : ""}
+        ${x.rocket ? `<span class="rocket">火箭速配</span>` : ""}${x.mall ? `<span class="mall">商城</span>` : ""}
       </div>
       <div class="info">
         <p class="name">${esc(x.name)}</p>
@@ -318,7 +342,7 @@
       </a>
       <div class="acts">
         <a class="hist" href="${hist}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 12 L5 7 L8 9.5 L14 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>查看歷史價格</a>
-        <a class="cta" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到酷澎購買">去酷澎購買</a>
+        <a class="cta" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到${pf.name}購買">去${pf.name}購買</a>
       </div>
     </article>`;
   }
@@ -328,6 +352,12 @@
     if (state.q || state.group !== "all") {
       return `<div class="empty"><h2>沒有符合的商品</h2><p>換個關鍵字，或改看全部分類。</p>
         <button class="btn ghost" data-reset>看全部</button></div>`;
+    }
+    if (state.view === "today" && state.pf === "sp") {
+      const ready = d.started + 2 * 86400;
+      return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "蝦皮雷達暖機中" : "目前沒有大降價"}</h2><p>${d.updated < ready
+        ? `已經在追蹤 ${money(d.tracked)} 個蝦皮商品。追蹤滿 2 天後，比平常便宜 20% 以上的商品就會出現在這裡，預計 ${day(ready)} 開始。`
+        : `本站正在追蹤 ${money(d.tracked)} 個蝦皮商品，有商品比平常便宜 20% 以上時會列在這裡。`}</p></div>`;
     }
     if (state.view === "today") {
       return `<div class="empty"><img src="logo.png" alt=""><h2>今日特價更新中</h2><p>酷澎的今日特價抓取完成後就會出現在這裡，請稍後再回來看看。</p></div>`;
@@ -342,7 +372,7 @@
   function render() {
     const list = items();
     const label = state.group === "all" ? "" : `${state.group}・`;
-    const kind = state.view === "low" ? "歷史新低" : "今日特價";
+    const kind = state.view === "low" ? "歷史新低" : PF[state.pf].today;
     $("#count").textContent = list.length ? `${label}${list.length} 個${kind}` : "";
     grid.innerHTML = list.length ? list.map(card).join("") : empty();
   }
@@ -363,32 +393,52 @@
   $("#q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
   $("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
 
-  fetch("data/deals.json?t=" + Math.floor(Date.now() / 300000))
-    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(d => {
-      state.data = d;
-      const n = shown(d).length, t = (d.today || []).length;
-      $("#s-deals").textContent = money(n);
-      $("#s-today").textContent = money(t);
-      $("#n-low").textContent = n;
-      $("#n-today").textContent = t;
-      state.view = t || !n ? "today" : "low";
-      $("#s-updated").textContent = clock(d.updated);
-      $("#live span").textContent = `${ago(d.updated)}更新`;
-      renderTabs(); renderChips(); render();
-    })
-    .catch(() => {
-      grid.innerHTML = `<div class="empty"><h2>資料還沒準備好</h2><p>第一次更新完成後，商品就會出現在這裡。請過幾分鐘再重新整理。</p></div>`;
+  function applyData(d, first) {
+    state.data = d;
+    const n = shown(d).length, t = (d.today || []).length;
+    $("#s-deals").textContent = money(n);
+    $("#s-today").textContent = money(t);
+    $("#n-low").textContent = n;
+    $("#n-today").textContent = t;
+    $("#l-today").textContent = PF[state.pf].today;
+    const lab = document.querySelector("#s-today + span");
+    if (lab) lab.textContent = PF[state.pf].today;
+    if (first) state.view = t || !n ? "today" : "low";
+    $("#s-updated").textContent = clock(d.updated);
+    $("#live span").textContent = `${ago(d.updated)}更新`;
+    renderTabs(); renderChips(); render();
+  }
+  const load = pf => DATA[pf] ? Promise.resolve(DATA[pf])
+    : fetch(PF[pf].file + "?t=" + Math.floor(Date.now() / 300000))
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+        .then(d => (DATA[pf] = d));
+  function setPf(pf) {
+    state.pf = pf; state.group = "all";
+    document.querySelectorAll(".pf").forEach(b => b.setAttribute("aria-selected", b.dataset.pf === pf));
+    try { localStorage.setItem("pf", pf); } catch {}
+    load(pf).then(d => applyData(d, true)).catch(() => {
+      $("#count").textContent = "";
+      grid.innerHTML = `<div class="empty"><h2>${PF[pf].name}資料還沒準備好</h2><p>第一次更新完成後，商品就會出現在這裡。請過幾分鐘再重新整理。</p></div>`;
     });
+  }
+  document.querySelector(".plat").addEventListener("click", e => {
+    const b = e.target.closest(".pf"); if (b && b.dataset.pf !== state.pf) setPf(b.dataset.pf);
+  });
+  let startPf = "cp";
+  try { startPf = localStorage.getItem("pf") === "sp" ? "sp" : "cp"; } catch {}
+  setPf(startPf);
   // 查商品歷史價格
   let IDX = null, ld = null;
-  const loadIdx = () => ld ||= fetch("data/index.json", {cache: "no-cache"}).then(r => r.json()).then(d => (IDX = d.items));
+  const getIdx = (f, pf) => fetch(f, {cache: "no-cache"}).then(r => r.ok ? r.json() : {items: []}).then(d => d.items.map(r => [...r, pf])).catch(() => []);
+  const loadIdx = () => ld ||= Promise.all([getIdx("data/index.json", "cp"), getIdx("data/sp_index.json", "sp")]).then(([a, b]) => (IDX = a.concat(b)));
   const findRows = q => {
     q = q.trim(); if (!q) return [];
-    const id = (q.match(/products\/(\d{6,})/) || [])[1] || (q.match(/^\d{6,}$/) || [])[0];
+    const cp = (q.match(/products\/(\d{6,})/) || [])[1];
+    const sp = (q.match(/-i\.\d+\.(\d+)/) || q.match(/product\/\d+\/(\d+)/) || [])[1];
+    const id = cp || sp || (q.match(/^\d{6,}$/) || [])[0];
     if (id) return IDX.filter(r => r[0] === id);
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
-    return IDX.filter(r => { const n = r[1].toLowerCase(); return terms.every(t => n.includes(t)); }).sort((a, b) => b[6] - a[6]).slice(0, 30);
+    return IDX.filter(r => { const n = r[1].toLowerCase(); return terms.every(t => n.includes(t)); }).sort((a, b) => b[6] - a[6]).slice(0, 40);
   };
   let ft;
   $("#fq").addEventListener("focus", loadIdx, {once: true});
@@ -397,7 +447,7 @@
     if (!q.trim()) { ul.innerHTML = ""; return; }
     if (!IDX) { ul.innerHTML = `<li class="msg">載入商品清單中…</li>`; await loadIdx(); }
     const rows = findRows(q);
-    ul.innerHTML = rows.length ? rows.map(r => `<li><a href="item.html#p${esc(r[0])}"><span class="n">${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
+    ul.innerHTML = rows.length ? rows.map(r => `<li><a href="item.html#${PF[r[7]].hash}${esc(r[0])}"><span class="n"><span class="pl ${r[7]}">${PF[r[7]].name}</span>${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
       : `<li class="msg">本站還沒追蹤到這個商品。試試更短的關鍵字，例如品牌名稱。</li>`;
   }, 150); });
   document.addEventListener("click", e => { if (!e.target.closest(".finder")) $("#fres").innerHTML = ""; });

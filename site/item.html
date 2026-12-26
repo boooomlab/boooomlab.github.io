@@ -49,6 +49,8 @@
   .results .n{grid-column:1/-1;font-size:15px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
   .results .p{font:18px/1.2 var(--round);color:var(--ink)}
   .results .lo{font-size:13px;color:var(--muted);align-self:center;text-align:right}
+  .results .pl{font-size:11px;font-weight:700;border-radius:6px;padding:1px 6px;margin-right:6px;color:#fff;background:var(--sky-deep);vertical-align:1px}
+  .results .pl.s{background:#EE4D2D}
   .results .msg{padding:10px 12px;font-size:14px;color:var(--muted)}
 </style>
 <div class="wrap">
@@ -60,7 +62,7 @@
     <label for="hq">查商品歷史價格</label>
     <div class="box">
       <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M13 13l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      <input id="hq" type="search" placeholder="輸入商品名稱，或貼上酷澎商品連結" autocomplete="off">
+      <input id="hq" type="search" placeholder="輸入商品名稱，或貼上商品連結" autocomplete="off">
     </div>
     <ul class="results" id="results" aria-live="polite"></ul>
   </div>
@@ -134,7 +136,7 @@
     <h2 id="h-trend">價格走勢</h2>
     <div class="chart"><svg id="svg" role="img" aria-label="價格走勢圖"></svg><div class="tip" id="tip"></div></div>
   </section>
-  <footer>價格是本站最後一次記錄的價格，以酷澎頁面為準。本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。© boooomlab</footer>
+  <footer>價格是本站最後一次記錄的價格，以酷澎、蝦皮頁面為準。本站連結含分潤：我可能會從合作夥伴的活動中收取佣金。© boooomlab</footer>
 </div>
 
 <script>
@@ -160,16 +162,19 @@
 
   /* ---------- 查歷史價格 ---------- */
   let INDEX = null, loading = null;
-  const loadIndex = () => loading ||= fetch("data/index.json", {cache: "no-cache"})
-    .then(r => r.json()).then(d => (INDEX = d.items));
+  const PF = {p: {name: "酷澎", dir: "data/p"}, s: {name: "蝦皮", dir: "data/sp"}};
+  const getIdx = (f, k) => fetch(f, {cache: "no-cache"}).then(r => r.ok ? r.json() : {items: []})
+    .then(d => d.items.map(r => [...r, k])).catch(() => []);
+  const loadIndex = () => loading ||= Promise.all([getIdx("data/index.json", "p"), getIdx("data/sp_index.json", "s")])
+    .then(([a, b]) => (INDEX = a.concat(b)));
   function search(q) {
     q = q.trim();
     if (!q) return [];
-    const id = (q.match(/products\/(\d{6,})/) || q.match(/^\d{6,}$/) || [])[1] || (q.match(/^\d{6,}$/) || [])[0];
+    const id = (q.match(/products\/(\d{6,})/) || q.match(/-i\.\d+\.(\d+)/) || q.match(/product\/\d+\/(\d+)/) || [])[1] || (q.match(/^\d{6,}$/) || [])[0];
     if (id) return INDEX.filter(r => r[0] === id);
     const terms = q.toLowerCase().split(/\s+/).filter(Boolean);
     return INDEX.filter(r => { const n = r[1].toLowerCase(); return terms.every(t => n.includes(t)); })
-      .sort((a, b) => b[6] - a[6]).slice(0, 30);
+      .sort((a, b) => b[6] - a[6]).slice(0, 40);
   }
   async function showResults() {
     const q = $("hq").value, ul = $("results");
@@ -177,7 +182,7 @@
     if (!INDEX) { ul.innerHTML = `<li class="msg">載入商品清單中…</li>`; await loadIndex(); }
     const rows = search(q);
     ul.innerHTML = rows.length ? rows.map(r =>
-      `<li><a href="#p${esc(r[0])}"><span class="n">${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
+      `<li><a href="#${r[7]}${esc(r[0])}"><span class="n"><span class="pl ${r[7]}">${PF[r[7]].name}</span>${esc(r[1])}</span><span class="p">$${money(r[2])}</span><span class="lo">本站最低 $${money(r[3])}</span></a></li>`).join("")
       : `<li class="msg">本站還沒追蹤到這個商品。試試更短的關鍵字，例如品牌名稱。</li>`;
   }
   let timer;
@@ -188,17 +193,19 @@
   /* ---------- 商品頁 ---------- */
   let cur = null;
   async function openFromHash() {
-    const id = location.hash.replace(/^#p/, "");
-    if (!/^\d+$/.test(id)) { cur = null; $("empty").hidden = false; $("band").hidden = $("trend").hidden = true; return; }
+    const m = location.hash.match(/^#([ps])(\d+)$/) || [];
+    const pf = PF[m[1]], id = m[2];
+    if (!pf) { cur = null; $("empty").hidden = false; $("band").hidden = $("trend").hidden = true; return; }
     try {
-      const r = await fetch(`data/p/${id}.json`, {cache: "no-cache"});
+      const r = await fetch(`${pf.dir}/${id}.json`, {cache: "no-cache"});
       if (!r.ok) throw new Error(r.status);
       cur = await r.json();
+      cur.pf = pf;
     } catch {
       cur = null;
       $("empty").hidden = false; $("band").hidden = $("trend").hidden = true;
       $("empty").querySelector("h2").textContent = "找不到這個商品";
-      $("empty").querySelector("p").textContent = "它可能已經超過 30 天沒有出現在酷澎的熱銷清單。可以在上面再查一次。";
+      $("empty").querySelector("p").textContent = `它可能已經超過 30 天沒有出現在${pf.name}的熱銷清單。可以在上面再查一次。`;
       return;
     }
     $("empty").hidden = true; $("band").hidden = $("trend").hidden = false;
@@ -228,6 +235,7 @@
       ? (isLow ? "比平常便宜，也是本站記錄到的最低價。" : "比平常便宜。")
       : (typ < price ? `比平常貴一些，平常大約 $${money(typ)}。` : "現在是平常的價格。");
     $("cta").href = x.url;
+    $("cta").textContent = `去${x.pf.name}購買`;
     draw();
   }
 
