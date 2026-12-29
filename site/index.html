@@ -55,7 +55,11 @@
 
   /* controls */
   .controls{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--paper) 92%,transparent);
-            backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0 12px;margin-top:22px}
+            backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding:14px 0 12px;margin-top:22px;
+            transition:transform .25s ease}
+  /* 往下滑時把選項區收起來，往上滑再出現 */
+  .controls.tuck{transform:translateY(-100%)}
+  @media (prefers-reduced-motion:reduce){.controls{transition:none}}
   .row{display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap}
   .count{margin-right:auto;font:18px/1.3 var(--round);color:var(--ink);margin-top:0;margin-bottom:0}
   .switch{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px}
@@ -551,6 +555,33 @@
   try { const v = localStorage.getItem("pf"); startPf = v === "sp" || v === "w" ? v : "cp"; } catch {}
   wcount();
   setPf(startPf);
+
+  // 往下滑時收起上方選項、往上滑時再出現
+  (() => {
+    const bar = $(".controls");
+    let lastY = scrollY, acc = 0, ticking = false;
+    const update = () => {
+      ticking = false;
+      const y = scrollY, dy = y - lastY;
+      lastY = y;
+      const stuck = bar.getBoundingClientRect().top <= 0.5;
+      if (!stuck || bar.contains(document.activeElement) && document.activeElement.matches("input,select")) {
+        bar.classList.remove("tuck"); acc = 0; return;
+      }
+      acc = (acc > 0) === (dy > 0) ? acc + dy : dy;     // 同方向累積，換方向就重算
+      if (acc > 40) bar.classList.add("tuck");
+      else if (acc < -20) bar.classList.remove("tuck");
+    };
+    addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, {passive: true});
+    // 切換平台、分頁、分類時，把畫面帶回清單開頭
+    bar.addEventListener("click", e => {
+      if (e.target.closest(".pf,.tab,.chip") && bar.getBoundingClientRect().top <= 0.5) {
+        bar.classList.remove("tuck");
+        const top = grid.getBoundingClientRect().top + scrollY - bar.offsetHeight - 8;
+        if (scrollY > top) scrollTo({top, behavior: "instant"});
+      }
+    });
+  })();
   // 查商品歷史價格
   let IDX = null, ld = null;
   const getIdx = (f, pf) => fetch(f, {cache: "no-cache"}).then(r => r.ok ? r.json() : {items: []}).then(d => d.items.map(r => [...r, pf])).catch(() => []);
