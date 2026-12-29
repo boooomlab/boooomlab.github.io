@@ -90,6 +90,16 @@
   .cta{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 36px;background:var(--ink);color:#fff;
        border-radius:999px;font:19px/1 var(--round);text-decoration:none;border:2px solid var(--ink)}
   .cta:hover{background:#fff;color:var(--ink)}
+  .buy{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .follow{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:52px;padding:0 24px;border-radius:999px;
+          border:2px solid var(--ink);background:#fff;color:var(--ink);font:17px/1 var(--round);cursor:pointer}
+  .follow svg{width:18px;height:18px}
+  .follow path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+  .follow[aria-pressed="true"]{background:#FF6B4A;border-color:#FF6B4A;color:#fff}
+  .follow[aria-pressed="true"] path{fill:currentColor}
+  .follow:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+  .fnote{font-size:13px;color:var(--muted);margin:10px 0 0}
+  .fnote a{color:var(--sky-deep)}
   .empty{background:var(--card);border-radius:24px;padding:36px 24px;text-align:center}
   .empty h2{font:22px/1.3 var(--round);color:var(--ink);margin:0 0 6px}
   .empty p{margin:0;color:var(--muted)}
@@ -98,7 +108,8 @@
     .tile{max-width:220px;width:100%;margin:0 auto}
     .ticket{padding:14px 16px;gap:12px}
     .ticket .now{font-size:44px}
-    .cta{display:flex;width:100%}
+    .cta{display:flex;flex:1}
+    .follow{padding:0 16px}
   }
 </style>
 <main class="wrap">
@@ -116,7 +127,11 @@
         <div class="save" id="save"><b id="save-pct"></b><span id="save-amt"></span></div>
       </div>
       <p class="verdict" id="verdict"></p>
-      <a class="cta" id="cta" target="_blank" rel="sponsored noopener">去酷澎購買</a>
+      <div class="buy">
+        <a class="cta" id="cta" target="_blank" rel="sponsored noopener">去酷澎購買</a>
+        <button class="follow" id="follow" type="button" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg><span>加入追蹤</span></button>
+      </div>
+      <p class="fnote" id="fnote" hidden>已加入追蹤，可以在首頁的「我的追蹤」查看。</p>
     </div>
   </section>
 </main>
@@ -162,7 +177,17 @@
 
   /* ---------- 查歷史價格 ---------- */
   let INDEX = null, loading = null;
-  const PF = {p: {name: "酷澎", dir: "data/p"}, s: {name: "蝦皮", dir: "data/sp"}};
+  const PF = {p: {name: "酷澎", dir: "data/p", key: "cp"}, s: {name: "蝦皮", dir: "data/sp", key: "sp"}};
+  const W = {
+    get() { try { return JSON.parse(localStorage.getItem("watch") || "{}"); } catch { return {}; } },
+    set(o) { try { localStorage.setItem("watch", JSON.stringify(o)); return true; } catch { return false; } },
+  };
+  const wk = () => `${cur.pf.key}:${cur.id}`;
+  function paintFollow() {
+    const on = !!W.get()[wk()], b = $("follow");
+    b.setAttribute("aria-pressed", on);
+    b.querySelector("span").textContent = on ? "追蹤中" : "加入追蹤";
+  }
   const getIdx = (f, k) => fetch(f, {cache: "no-cache"}).then(r => r.ok ? r.json() : {items: []})
     .then(d => d.items.map(r => [...r, k])).catch(() => []);
   const loadIndex = () => loading ||= Promise.all([getIdx("data/index.json", "p"), getIdx("data/sp_index.json", "s")])
@@ -214,6 +239,20 @@
     scrollTo({top: 0});
   }
 
+  $("follow").addEventListener("click", () => {
+    if (!cur) return;
+    const all = W.get(), k = wk();
+    if (all[k]) { delete all[k]; W.set(all); $("fnote").hidden = true; }
+    else {
+      const p = cur.points;
+      all[k] = {pf: cur.pf.key, id: String(cur.id), name: cur.name, image: cur.image, url: cur.url, price: p[p.length - 1][1], at: Math.floor(Date.now() / 1000)};
+      if (!W.set(all)) { $("fnote").textContent = "這個瀏覽器不能儲存追蹤名單。"; $("fnote").hidden = false; return; }
+      $("fnote").innerHTML = `已加入追蹤，可以在首頁的<a href="./" onclick="try{localStorage.setItem('pf','w')}catch(e){}">「我的追蹤」</a>查看。`;
+      $("fnote").hidden = false;
+    }
+    paintFollow();
+  });
+
   function render() {
     const x = cur, p = x.points;
     const price = p[p.length - 1][1], typ = typical(p, x.last);
@@ -236,6 +275,8 @@
       : (typ < price ? `比平常貴一些，平常大約 $${money(typ)}。` : "現在是平常的價格。");
     $("cta").href = x.url;
     $("cta").textContent = `去${x.pf.name}購買`;
+    $("fnote").hidden = true;
+    paintFollow();
     draw();
   }
 

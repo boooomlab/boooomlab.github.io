@@ -87,7 +87,7 @@
 
   /* grid */
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:16px;padding:8px 0 40px}
-  .card{display:flex;flex-direction:column;background:var(--card);border-radius:20px;text-decoration:none;overflow:hidden;
+  .card{position:relative;display:flex;flex-direction:column;background:var(--card);border-radius:20px;text-decoration:none;overflow:hidden;
         border:1.5px solid transparent;transition:border-color .15s}
   .card:hover{border-color:var(--ink)}
   .pic{position:relative;aspect-ratio:1;background:#F4F7F9;margin:8px 8px 0;border-radius:14px;overflow:hidden}
@@ -113,6 +113,28 @@
   .card:has(.hit:hover){border-color:var(--ink)}
   .card:hover{border-color:transparent}
   .acts{padding:0 14px 14px;display:flex;flex-direction:column;gap:8px}
+  /* 追蹤 */
+  .heart{position:absolute;right:16px;top:16px;width:36px;height:36px;border-radius:50%;border:1.5px solid var(--ink);background:#fff;
+         display:grid;place-items:center;cursor:pointer;color:var(--ink);padding:0;z-index:2}
+  .heart svg{width:18px;height:18px}
+  .heart path{fill:none;stroke:currentColor;stroke-width:2;stroke-linejoin:round}
+  .heart[aria-pressed="true"]{background:#FF6B4A;border-color:#FF6B4A;color:#fff}
+  .heart[aria-pressed="true"] path{fill:currentColor}
+  .heart:focus-visible,.pf:focus-visible{outline:3px solid var(--sky);outline-offset:2px}
+  .pf.watch{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .pf.watch .n{font-size:13px;opacity:.8}
+  .pf.watch[aria-selected="true"]{background:#FF6B4A;border-color:var(--ink);color:#fff}
+  .wdiff{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 7px;margin-top:6px}
+  .wdiff.down{background:#FFE7E1;color:#C2361A}
+  .wdiff.up{background:#EEF1F3;color:var(--muted)}
+  .wdiff.same{background:#EEF1F3;color:var(--muted)}
+  .wsub{font-size:12px;color:var(--muted);margin-top:4px}
+  .wnote{font-size:13px;color:var(--muted);margin:0 0 4px}
+  body.wmode .tabs,body.wmode .chips,body.wmode .tools{display:none}
+  .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%) translateY(20px);background:var(--ink);color:#fff;border-radius:999px;
+         padding:10px 18px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50}
+  .toast.on{opacity:1;transform:translateX(-50%)}
+  @media (prefers-reduced-motion:reduce){.toast{transition:none}}
   .hist{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:700;color:var(--sky-deep);
         text-decoration:none;padding:4px 0;align-self:flex-start}
   .hist:hover{text-decoration:underline}
@@ -179,6 +201,9 @@
     .meta{flex-direction:column;gap:0}
     .cta{padding:9px 6px;font-size:14px;border-radius:10px}
     .acts{padding:0 10px 12px;gap:6px}
+    .heart{right:12px;top:12px;width:32px;height:32px}
+    .heart svg{width:16px;height:16px}
+    .pf.watch svg{display:none}
     .hist{font-size:12px}
     .was{font-size:12px}
     .meta span{white-space:nowrap}
@@ -220,6 +245,7 @@
     <div class="plat" role="tablist" aria-label="平台">
       <button class="pf" role="tab" data-pf="cp" aria-selected="true">酷澎</button>
       <button class="pf" role="tab" data-pf="sp" aria-selected="false">蝦皮</button>
+      <button class="pf watch" role="tab" data-pf="w" aria-selected="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z" fill="currentColor"/></svg>我的追蹤<span class="n" id="n-watch"></span></button>
     </div>
     <div class="tabs" role="tablist" aria-label="清單">
       <button class="tab" role="tab" data-view="today" aria-selected="false"><span id="l-today">今日特價</span><span class="n" id="n-today"></span></button>
@@ -260,6 +286,21 @@
     sp: {name: "蝦皮", file: "data/shopee/deals.json", hash: "s", today: "今日降價"},
   };
   const $ = s => document.querySelector(s);
+  // 追蹤名單：只存在這個瀏覽器（localStorage）
+  const HEART = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4 7.2 4c2 0 3.6 1.1 4.8 2.8C13.2 5.1 14.8 4 16.8 4c3.6 0 5.8 3.6 4.5 7.1-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>`;
+  const W = {
+    get() { try { return JSON.parse(localStorage.getItem("watch") || "{}"); } catch { return {}; } },
+    set(o) { try { localStorage.setItem("watch", JSON.stringify(o)); return true; } catch { return false; } },
+    has(k) { return k in W.get(); },
+  };
+  const wkey = (pf, id) => `${pf}:${id}`;
+  let tt;
+  const toast = msg => { const t = $("#toast"); t.textContent = msg; t.classList.add("on"); clearTimeout(tt); tt = setTimeout(() => t.classList.remove("on"), 1800); };
+  const wcount = () => { const n = Object.keys(W.get()).length; $("#n-watch").textContent = n || ""; };
+  const heartBtn = (pf, x) => {
+    const on = W.has(wkey(pf, x.id));
+    return `<button class="heart" data-w="${pf}" data-id="${esc(x.id)}" aria-pressed="${on}" aria-label="${on ? "取消追蹤" : "加入追蹤"}：${esc(x.name)}">${HEART}</button>`;
+  };
   const grid = $("#grid"), chips = $("#chips");
   // 只露出真的有比平常便宜的歷史新低
   const shown = d => d.deals.filter(x => (!x.tags || x.tags.includes("newlow")) && x.off >= 1);
@@ -326,6 +367,7 @@
     const right = low ? `${ago(x.at)}發現` : (x.kind === "drop" ? `${ago(x.since)}降價` : "");
     const hist = `item.html#${pf.hash}${esc(x.id)}`;
     return `<article class="card">
+      ${heartBtn(state.pf, x)}
       <a class="hit" href="${esc(x.url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(x.name)}，到${pf.name}購買">
       <div class="pic">
         <img src="${esc(x.image)}" alt="" loading="lazy" referrerpolicy="no-referrer">
@@ -375,7 +417,26 @@
     grid.innerHTML = list.length ? list.map(card).join("") : empty();
   }
 
+  function toggleWatch(btn) {
+    const pf = btn.dataset.w, id = btn.dataset.id, k = wkey(pf, id), all = W.get();
+    if (all[k]) {
+      delete all[k]; W.set(all);
+      toast("已取消追蹤");
+    } else {
+      const src = state.pf === "w" ? null : [...(state.data.today || []), ...state.data.deals].find(x => String(x.id) === id);
+      if (!src) return;
+      all[k] = {pf, id, name: src.name, image: src.image, url: src.url, price: src.price, at: Math.floor(Date.now() / 1000)};
+      if (!W.set(all)) { toast("這個瀏覽器不能儲存追蹤名單"); return; }
+      toast("已加入「我的追蹤」");
+    }
+    wcount();
+    if (state.pf === "w") renderWatch();
+    else { btn.setAttribute("aria-pressed", !!all[k]); btn.setAttribute("aria-label", `${all[k] ? "取消追蹤" : "加入追蹤"}：${src_name(btn)}`); }
+  }
+  const src_name = btn => (btn.getAttribute("aria-label") || "").split("：").slice(1).join("：");
   grid.addEventListener("click", e => {
+    const h = e.target.closest(".heart");
+    if (h) { e.preventDefault(); toggleWatch(h); return; }
     if (e.target.closest("[data-reset]")) { state.q = ""; $("#q").value = ""; state.group = "all"; renderChips(); render(); }
   });
   document.querySelector(".tabs").addEventListener("click", e => {
@@ -390,6 +451,61 @@
   });
   $("#q").addEventListener("input", e => { state.q = e.target.value.trim(); render(); });
   $("#sort").addEventListener("change", e => { state.sort = e.target.value; render(); });
+
+  // 我的追蹤：讀每個商品的價格紀錄檔，拿現在的價格
+  const PFILE = {cp: "data/p", sp: "data/sp"};
+  const fetchItem = w => fetch(`${PFILE[w.pf]}/${w.id}.json`, {cache: "no-cache"})
+    .then(r => r.ok ? r.json() : null).catch(() => null);
+  let wseq = 0;
+  async function renderWatch() {
+    const seq = ++wseq;
+    const list = Object.values(W.get()).sort((a, b) => b.at - a.at);
+    $("#count").innerHTML = list.length ? `追蹤 ${list.length} 個商品` : "";
+    if (!list.length) {
+      grid.innerHTML = `<div class="empty"><img src="logo.png" alt=""><h2>還沒有追蹤的商品</h2><p>在商品卡右上角點愛心，就會加到這裡，方便之後回來看價格有沒有變。</p></div>`;
+      return;
+    }
+    grid.innerHTML = `<p class="wnote" style="grid-column:1/-1">追蹤名單存在這個瀏覽器裡，換裝置或清除瀏覽資料就會不見。</p>` + list.map(w => wcard(w, null)).join("");
+    const info = await Promise.all(list.map(fetchItem));
+    if (seq !== wseq) return;
+    const rows = list.map((w, i) => ({w, d: info[i]}));
+    const gap = r => r.d ? (r.d.points.at(-1)[1] - r.w.price) / r.w.price : 0;
+    rows.sort((a, b) => gap(a) - gap(b) || b.w.at - a.w.at);
+    grid.innerHTML = `<p class="wnote" style="grid-column:1/-1">追蹤名單存在這個瀏覽器裡，換裝置或清除瀏覽資料就會不見。</p>` + rows.map(r => wcard(r.w, r.d)).join("");
+  }
+  function wcard(w, d) {
+    const pf = PF[w.pf];
+    const now = d ? d.points.at(-1)[1] : null;
+    const cutoff = Date.now() / 1000 - 30 * 86400;
+    const low = d ? Math.min(...d.points.filter((p, i, a) => i === a.length - 1 || a[i + 1][0] >= cutoff).map(p => p[1])) : null;
+    const url = (d && d.url) || w.url, img = (d && d.image) || w.image, name = (d && d.name) || w.name;
+    let diff = "";
+    if (now != null) {
+      const dlt = now - w.price;
+      diff = dlt < 0 ? `<span class="wdiff down">比收藏時便宜 $${money(-dlt)}</span>`
+        : dlt > 0 ? `<span class="wdiff up">比收藏時貴 $${money(dlt)}</span>`
+        : `<span class="wdiff same">和收藏時一樣</span>`;
+    }
+    const stale = d && Date.now() / 1000 - d.last > 3 * 86400 ? `<p class="wsub">最近 ${Math.round((Date.now() / 1000 - d.last) / 86400)} 天沒抓到這個商品，價格可能已經變了</p>` : "";
+    return `<article class="card">
+      <button class="heart" data-w="${w.pf}" data-id="${esc(w.id)}" aria-pressed="true" aria-label="取消追蹤：${esc(name)}">${HEART}</button>
+      <a class="hit" href="${esc(url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(name)}，到${pf.name}購買">
+      <div class="pic"><img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer">
+        <div class="tags"><span class="tag ${w.pf === "sp" ? "drop" : "newlow"}">${pf.name}</span></div></div>
+      <div class="info">
+        <p class="name">${esc(name)}</p>
+        <div class="price"><span class="now"><small>$</small>${money(now ?? w.price)}</span>${now != null && now < w.price ? `<span class="was" title="收藏時的價格">$${money(w.price)}</span>` : ""}</div>
+        ${diff}
+        ${low != null && low < (now ?? Infinity) ? `<p class="wsub">本站最低 $${money(low)}</p>` : ""}
+        ${stale}
+      </div>
+      </a>
+      <div class="acts">
+        <a class="hist" href="item.html#${pf.hash}${esc(w.id)}"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M1 12 L5 7 L8 9.5 L14 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>查看歷史價格</a>
+        <a class="cta" href="${esc(url)}" target="_blank" rel="sponsored noopener" aria-label="${esc(name)}，到${pf.name}購買">去${pf.name}購買</a>
+      </div>
+    </article>`;
+  }
 
   function applyData(d, first) {
     state.data = d;
@@ -414,6 +530,15 @@
     state.pf = pf; state.group = "all";
     document.querySelectorAll(".pf").forEach(b => b.setAttribute("aria-selected", b.dataset.pf === pf));
     try { localStorage.setItem("pf", pf); } catch {}
+    document.body.classList.toggle("wmode", pf === "w");
+    if (pf === "w") {
+      chips.innerHTML = ""; renderWatch();
+      // 上方數字維持顯示酷澎（第一次直接開在「我的追蹤」時才需要載入）
+      if ($("#s-updated").textContent.trim() === "–" || !$("#s-updated").textContent.trim())
+        load("cp").then(d => { $("#s-deals").textContent = money(shown(d).length); $("#s-today").textContent = money((d.today || []).length);
+          $("#s-updated").textContent = clock(d.updated); $("#live span").textContent = `${ago(d.updated)}更新`; }).catch(() => {});
+      return;
+    }
     load(pf).then(d => applyData(d, true)).catch(() => {
       $("#count").textContent = "";
       grid.innerHTML = `<div class="empty"><h2>${PF[pf].name}資料還沒準備好</h2><p>第一次更新完成後，商品就會出現在這裡。請過幾分鐘再重新整理。</p></div>`;
@@ -423,7 +548,8 @@
     const b = e.target.closest(".pf"); if (b && b.dataset.pf !== state.pf) setPf(b.dataset.pf);
   });
   let startPf = "cp";
-  try { startPf = localStorage.getItem("pf") === "sp" ? "sp" : "cp"; } catch {}
+  try { const v = localStorage.getItem("pf"); startPf = v === "sp" || v === "w" ? v : "cp"; } catch {}
+  wcount();
   setPf(startPf);
   // 查商品歷史價格
   let IDX = null, ld = null;
@@ -451,5 +577,6 @@
   document.addEventListener("click", e => { if (!e.target.closest(".finder")) $("#fres").innerHTML = ""; });
 })();
 </script>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
 </body>
 </html>
