@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>boooomlab｜酷澎、蝦皮低價雷達</title>
-<meta name="description" content="每小時記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
+<meta name="description" content="每天多次記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta name="theme-color" content="#29A6D2">
 <link rel="icon" href="favicon.png">
 <meta property="og:title" content="boooomlab｜酷澎、蝦皮低價雷達">
-<meta property="og:description" content="每小時記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
+<meta property="og:description" content="每天多次記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://boooomlab.github.io/">
 <meta property="og:site_name" content="boooomlab">
@@ -228,13 +228,13 @@
 <div class="wrap">
   <header class="bar">
     <a class="brand" href="./" aria-label="boooomlab 首頁"><img src="logo.png" alt=""><b>boooomlab</b></a>
-    <span class="live" id="live"><i aria-hidden="true"></i><span>每小時更新</span></span>
+    <span class="live" id="live"><i aria-hidden="true"></i><span>每天更新數次</span></span>
   </header>
 
   <section class="hero" aria-labelledby="title">
     <div class="hero-copy">
       <h1 id="title">低價雷達</h1>
-      <p>酷澎和蝦皮的好價一次看完：今天剛降價的、跌到 30 天最低的歷史新低，都幫你抓出來。每小時更新。</p>
+      <p>酷澎和蝦皮的好價一次看完：今天剛降價的、跌到 30 天最低的歷史新低，都幫你抓出來。每天更新數次。</p>
       <div class="stats">
         <div class="stat"><strong id="s-today">–</strong><span>今日特價</span></div>
         <div class="stat"><strong id="s-deals">–</strong><span>歷史新低</span></div>
@@ -418,7 +418,7 @@
     const ready = d.started + 7 * 86400;
     const msg = d.updated < ready
       ? `歷史新低要先累積 7 天的價格紀錄才判斷得出來，預計 ${day(ready)} 開始出現。目前已經在追蹤 ${money(d.tracked)} 個商品。`
-      : `目前沒有商品跌破 30 天最低價。雷達每小時都在追蹤 ${money(d.tracked)} 個商品，有新低會馬上列在這裡。`;
+      : `目前沒有商品跌破 30 天最低價。雷達每天都在追蹤 ${money(d.tracked)} 個商品，有新低就會列在這裡。`;
     return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "雷達暖機中" : "暫時沒有歷史新低"}</h2><p>${msg}</p></div>`;
   }
 
