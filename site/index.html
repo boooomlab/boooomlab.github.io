@@ -3,22 +3,22 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>boooomlab｜酷澎、蝦皮低價雷達</title>
+<title>boooomlab｜酷澎、蝦皮低價追蹤</title>
 <meta name="description" content="每天多次記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta name="theme-color" content="#29A6D2">
 <link rel="icon" href="favicon.png">
-<meta property="og:title" content="boooomlab｜酷澎、蝦皮低價雷達">
+<meta property="og:title" content="boooomlab｜酷澎、蝦皮低價追蹤">
 <meta property="og:description" content="每天多次記錄酷澎與蝦皮的商品價格，列出今日降價和跌破 30 天最低價的歷史新低。">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://boooomlab.github.io/">
 <meta property="og:site_name" content="boooomlab">
 <meta property="og:locale" content="zh_TW">
-<meta property="og:image" content="https://boooomlab.github.io/share.png">
+<meta property="og:image" content="https://boooomlab.github.io/share.png?v=2">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="boooomlab 低價雷達：酷澎、蝦皮今天降價的商品，一次看完">
+<meta property="og:image:alt" content="boooomlab 低價追蹤：酷澎、蝦皮今天降價的商品，一次看完">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:image" content="https://boooomlab.github.io/share.png">
+<meta name="twitter:image" content="https://boooomlab.github.io/share.png?v=2">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
@@ -233,7 +233,7 @@
 
   <section class="hero" aria-labelledby="title">
     <div class="hero-copy">
-      <h1 id="title">低價雷達</h1>
+      <h1 id="title">低價追蹤</h1>
       <p>酷澎和蝦皮的好價一次看完：今天剛降價的、跌到 30 天最低的歷史新低，都幫你抓出來。每天更新數次。</p>
       <div class="stats">
         <div class="stat"><strong id="s-today">–</strong><span>今日特價</span></div>
@@ -408,7 +408,7 @@
     }
     if (state.view === "today" && state.pf === "sp") {
       const ready = d.started + 2 * 86400;
-      return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "蝦皮雷達暖機中" : "目前沒有大降價"}</h2><p>${d.updated < ready
+      return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "蝦皮價格紀錄累積中" : "目前沒有大降價"}</h2><p>${d.updated < ready
         ? `已經在追蹤 ${money(d.tracked)} 個蝦皮商品。追蹤滿 2 天後，比平常便宜 20% 以上的商品就會出現在這裡，預計 ${day(ready)} 開始。`
         : `本站正在追蹤 ${money(d.tracked)} 個蝦皮商品，有商品比平常便宜 20% 以上時會列在這裡。`}</p></div>`;
     }
@@ -418,8 +418,8 @@
     const ready = d.started + 7 * 86400;
     const msg = d.updated < ready
       ? `歷史新低要先累積 7 天的價格紀錄才判斷得出來，預計 ${day(ready)} 開始出現。目前已經在追蹤 ${money(d.tracked)} 個商品。`
-      : `目前沒有商品跌破 30 天最低價。雷達每天都在追蹤 ${money(d.tracked)} 個商品，有新低就會列在這裡。`;
-    return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "雷達暖機中" : "暫時沒有歷史新低"}</h2><p>${msg}</p></div>`;
+      : `目前沒有商品跌破 30 天最低價。本站每天都在追蹤 ${money(d.tracked)} 個商品，有新低就會列在這裡。`;
+    return `<div class="empty"><img src="logo.png" alt=""><h2>${d.updated < ready ? "價格紀錄累積中" : "暫時沒有歷史新低"}</h2><p>${msg}</p></div>`;
   }
 
   function render() {
